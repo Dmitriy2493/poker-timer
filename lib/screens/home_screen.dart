@@ -6,9 +6,7 @@ import '../models/blind_level.dart';
 import '../theme/felt_theme.dart';
 import '../widgets/level_edit_sheet.dart';
 import '../widgets/pair_of_twos.dart';
-import '../widgets/poker_chip.dart';
 import '../widgets/table_controls.dart';
-import '../widgets/structure_layout.dart';
 import '../widgets/table_surface.dart';
 import 'timer_screen.dart';
 import 'editor_screen.dart';
@@ -49,63 +47,55 @@ class HomeScreen extends StatelessWidget {
         child: SafeArea(
           child: Stack(
             children: [
-              Center(
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const PairOfTwos(height: 370),
-                    const SizedBox(width: 72),
-                    SizedBox(
-                      width: 460,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('Poker Timer', style: FeltType.display(104, weight: 740)),
-                          const SizedBox(height: 44),
-                          SizedBox(
-                            width: double.infinity,
-                            height: 100,
-                            child: FilledButton(
-                              style: _primaryStyle,
-                              onPressed: () => _showTournamentOptions(context, provider),
-                              child: const Text('Start New Tournament'),
+              Container(
+                padding: const EdgeInsets.only(top: 96),
+                alignment: Alignment.center,
+                child: SizedBox(
+                  width: 560,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Center(child: PairOfTwos(height: 270)),
+                      const SizedBox(height: 40),
+                      SizedBox(
+                        height: 100,
+                        child: FilledButton(
+                          style: _primaryStyle,
+                          onPressed: () => _showTournamentOptions(context, provider),
+                          child: const Text('Start New Tournament'),
+                        ),
+                      ),
+                      if (last != null) ...[
+                        const SizedBox(height: 16),
+                        SizedBox(
+                          height: 84,
+                          child: TextButton(
+                            onPressed: () => provider.selectStructure(last),
+                            style: TextButton.styleFrom(
+                              foregroundColor: Felt.bone,
+                              backgroundColor: Felt.well,
+                              textStyle: FeltType.text(28, weight: 600),
+                              shape: const StadiumBorder(),
+                            ),
+                            child: Text(
+                              'Continue: ${last.name}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
-                          if (last != null) ...[
-                            const SizedBox(height: 20),
-                            SizedBox(
-                              width: double.infinity,
-                              height: 84,
-                              child: OutlinedButton(
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: Felt.bone,
-                                  textStyle: FeltType.text(26, weight: 600),
-                                  side: const BorderSide(color: Felt.line, width: 2),
-                                  shape: const StadiumBorder(),
-                                ),
-                                onPressed: () => provider.selectStructure(last),
-                                child: Text(
-                                  'Continue: ${last.name}',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ],
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
               ),
-              Positioned(
-                right: 72,
-                bottom: 60,
-                child: TableButton(
-                  icon: Icons.settings,
-                  tooltip: 'Settings',
-                  onPressed: () => _openSettings(context),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 32),
+                child: TableBar(
+                  leading: const SizedBox(width: 76),
+                  title: 'Poker Timer',
+                  trailing: _settingsButton(context),
                 ),
               ),
             ],
@@ -114,6 +104,12 @@ class HomeScreen extends StatelessWidget {
       ),
     );
   }
+
+  Widget _settingsButton(BuildContext context) => TableButton(
+        icon: Icons.settings,
+        tooltip: 'Settings',
+        onPressed: () => _openSettings(context),
+      );
 
   static final _primaryStyle = FilledButton.styleFrom(
     backgroundColor: Felt.bone,
@@ -133,37 +129,24 @@ class HomeScreen extends StatelessWidget {
           children: [
             Text('Choose Tournament Type', style: FeltType.display(44)),
             const SizedBox(height: 32),
-            IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(
-                    child: _TypeCard(
-                      picture: LevelStack(levels: Structure.defaultStructure().levels),
-                      title: 'Standard Tournament',
-                      subtitle: '21-level predefined structure',
-                      onTap: () {
-                        Navigator.pop(ctx);
-                        _addDefaultStructure(context, provider);
-                      },
-                    ),
-                  ),
-                  const SizedBox(width: 24),
-                  Expanded(
-                    child: _TypeCard(
-                      picture: const Center(
-                        child: Icon(Icons.edit_note, size: 110, color: Felt.boneMuted),
-                      ),
-                      title: 'Custom Tournament',
-                      subtitle: 'Create your own blind structure',
-                      onTap: () {
-                        Navigator.pop(ctx);
-                        _createCustomStructure(context, provider);
-                      },
-                    ),
-                  ),
-                ],
-              ),
+            _TypeTile(
+              icon: Icons.casino,
+              title: 'Standard Tournament',
+              subtitle: '21-level predefined structure',
+              onTap: () {
+                Navigator.pop(ctx);
+                _addDefaultStructure(context, provider);
+              },
+            ),
+            const SizedBox(height: 16),
+            _TypeTile(
+              icon: Icons.edit_note,
+              title: 'Custom Tournament',
+              subtitle: 'Create your own blind structure',
+              onTap: () {
+                Navigator.pop(ctx);
+                _createCustomStructure(context, provider);
+              },
             ),
           ],
         ),
@@ -179,70 +162,70 @@ class HomeScreen extends StatelessWidget {
   ) {
     return Scaffold(
       resizeToAvoidBottomInset: false,
-      body: StructureLayout(
-        title: Text(
-          structure.name,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: FeltType.display(52),
-        ),
-        levels: levels,
-        actions: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            SizedBox(
-              width: double.infinity,
-              height: 100,
-              child: FilledButton.icon(
-                style: _primaryStyle,
-                onPressed: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const TimerScreen()),
-                ),
-                icon: const Icon(Icons.play_arrow),
-                label: const Text('Start'),
-              ),
-            ),
-            const SizedBox(height: 20),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      body: TableSurface(
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 32),
+            child: Column(
               children: [
-                TableButton(
-                  icon: Icons.arrow_back,
-                  tooltip: 'Back',
-                  onPressed: provider.deselectStructure,
+                TableBar(
+                  leading: TableButton(
+                    icon: Icons.arrow_back,
+                    tooltip: 'Back',
+                    onPressed: provider.deselectStructure,
+                  ),
+                  title: structure.name,
+                  trailing: _settingsButton(context),
                 ),
-                TableButton(
-                  icon: Icons.settings,
-                  tooltip: 'Settings',
-                  onPressed: () => _openSettings(context),
+                Expanded(
+                  child: TablePanel(
+                    child: ListView.builder(
+                      padding: EdgeInsets.zero,
+                      itemCount: levels.length,
+                      itemBuilder: (context, index) => LevelRow(
+                        index: index,
+                        level: levels[index],
+                        onTap: () => _editLevel(context, provider, structure, index),
+                      ),
+                    ),
+                  ),
                 ),
-                TableButton(
-                  icon: Icons.delete_outline,
-                  tooltip: 'Delete Structure',
-                  onPressed: () => _confirmDelete(context, provider, structure),
+                const SizedBox(height: 20),
+                Row(
+                  children: [
+                    Expanded(
+                      child: SizedBox(
+                        height: 96,
+                        child: FilledButton.icon(
+                          style: _primaryStyle,
+                          onPressed: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(builder: (_) => const TimerScreen()),
+                          ),
+                          icon: const Icon(Icons.play_arrow),
+                          label: const Text('Start'),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 24),
+                    TableButton(
+                      icon: Icons.delete_outline,
+                      tooltip: 'Delete Structure',
+                      size: 96,
+                      onPressed: () => _confirmDelete(context, provider, structure),
+                    ),
+                    const SizedBox(width: 16),
+                    TableButton(
+                      icon: Icons.add,
+                      tooltip: 'Add Level',
+                      size: 96,
+                      onPressed: () => _addLevel(context, provider, structure),
+                    ),
+                  ],
                 ),
-                TableButton(
-                  icon: Icons.add,
-                  tooltip: 'Add Level',
-                  onPressed: () => _addLevel(context, provider, structure),
-                ),
+                const SizedBox(height: 24),
               ],
             ),
-          ],
-        ),
-        body: GridView.builder(
-          padding: const EdgeInsets.symmetric(vertical: 52),
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 3,
-            mainAxisExtent: 88,
-            crossAxisSpacing: 8,
-          ),
-          itemCount: levels.length,
-          itemBuilder: (context, index) => _LevelTile(
-            index: index,
-            level: levels[index],
-            onTap: () => _editLevel(context, provider, structure, index),
           ),
         ),
       ),
@@ -343,14 +326,14 @@ class HomeScreen extends StatelessWidget {
   }
 }
 
-class _TypeCard extends StatelessWidget {
-  final Widget picture;
+class _TypeTile extends StatelessWidget {
+  final IconData icon;
   final String title;
   final String subtitle;
   final VoidCallback onTap;
 
-  const _TypeCard({
-    required this.picture,
+  const _TypeTile({
+    required this.icon,
     required this.title,
     required this.subtitle,
     required this.onTap,
@@ -358,76 +341,31 @@ class _TypeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final shape = RoundedRectangleBorder(
-      side: const BorderSide(color: Felt.line, width: 2),
-      borderRadius: BorderRadius.circular(32),
-    );
     return Material(
       color: Felt.well,
-      shape: shape,
+      borderRadius: BorderRadius.circular(28),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
-        customBorder: shape,
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(28),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+          padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
+          child: Row(
             children: [
-              SizedBox(height: 190, child: picture),
-              const SizedBox(height: 28),
-              Text(title, textAlign: TextAlign.center, style: FeltType.display(36)),
-              const SizedBox(height: 6),
-              Text(
-                subtitle,
-                textAlign: TextAlign.center,
-                style: FeltType.text(22, color: Felt.boneMuted),
+              Icon(icon, size: 60, color: Felt.boneMuted),
+              const SizedBox(width: 28),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: FeltType.display(40)),
+                    Text(subtitle, style: FeltType.text(26, color: Felt.boneMuted)),
+                  ],
+                ),
               ),
+              const Icon(Icons.chevron_right, size: 44, color: Felt.boneFaint),
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _LevelTile extends StatelessWidget {
-  final int index;
-  final BlindLevel level;
-  final VoidCallback onTap;
-
-  const _LevelTile({required this.index, required this.level, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(44),
-      onTap: onTap,
-      child: Row(
-        children: [
-          const SizedBox(width: 8),
-          LevelChip(index: index, level: level, size: 68),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(levelLabel(level), maxLines: 1, style: FeltType.display(38)),
-                ),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    levelDetails(level),
-                    maxLines: 1,
-                    style: FeltType.text(22, color: Felt.boneMuted),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
       ),
     );
   }

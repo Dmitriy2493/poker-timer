@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -13,7 +11,6 @@ import '../utils/formatters.dart';
 import '../widgets/poker_chip.dart';
 import '../widgets/table_controls.dart';
 import '../widgets/table_surface.dart';
-import '../widgets/timer_chip.dart';
 
 class TimerScreen extends StatefulWidget {
   const TimerScreen({super.key});
@@ -97,101 +94,122 @@ class _TimerScreenState extends State<TimerScreen> {
         if (!didPop) _goBack(context.read<TournamentProvider>());
       },
       child: Scaffold(
-        body: TableSurface(
-          child: Consumer<TournamentProvider>(
-            builder: (context, provider, _) {
-              final level = provider.currentLevel;
-              if (level == null) {
-                return Center(
-                  child: Text('No structure selected', style: FeltType.text(32)),
-                );
-              }
-              return GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onHorizontalDragEnd: (details) {
-                  if (details.primaryVelocity! < -200) {
-                    provider.nextLevel();
-                  } else if (details.primaryVelocity! > 200) {
-                    provider.previousLevel();
-                  }
-                },
-                child: SafeArea(child: _buildTable(provider, level)),
-              );
-            },
-          ),
+        body: Consumer<TournamentProvider>(
+          builder: (context, provider, _) {
+            final level = provider.currentLevel;
+            return TableSurface(
+              warning: provider.isWarning,
+              child: level == null
+                  ? Center(child: Text('No structure selected', style: FeltType.text(32)))
+                  : GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onHorizontalDragEnd: (details) {
+                        if (details.primaryVelocity! < -200) {
+                          provider.nextLevel();
+                        } else if (details.primaryVelocity! > 200) {
+                          provider.previousLevel();
+                        }
+                      },
+                      child: SafeArea(child: _buildTable(provider, level)),
+                    ),
+            );
+          },
         ),
       ),
     );
   }
 
   Widget _buildTable(TournamentProvider provider, BlindLevel level) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final chip = min(constraints.maxHeight - 84, constraints.maxWidth * 0.55);
-        final row = SizedBox(
-          height: min(constraints.maxHeight, chip + 96),
-          child: Row(
-            children: [
-              const SizedBox(width: 40),
-              TimerChip(
-                size: chip,
-                levelIndex: provider.state.currentLevelIndex,
-                levelCount: provider.activeStructure!.levels.length,
-                level: level,
-                time: provider.formattedTime,
-                remainingSeconds: provider.state.remainingSeconds,
-                remaining: 1 - provider.levelProgress,
-                status: provider.state.status,
-                warning: provider.isWarning,
-              ),
-              const SizedBox(width: 48),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 46),
-                  child: RepaintBoundary(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _Stakes(level: level, index: provider.state.currentLevelIndex),
-                        const Spacer(),
-                        _Upcoming(provider: provider),
-                        const Spacer(),
-                        _Controls(
-                          provider: provider,
-                          onNewGame: () => _confirmNewGame(context, provider),
+    final status = provider.state.status;
+    final finished = status == TimerStatus.stopped && provider.state.remainingSeconds == 0;
+    return Padding(
+      padding: const EdgeInsets.all(24),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: Column(
+              children: [
+                SizedBox(
+                  height: 124,
+                  child: Row(
+                    children: [
+                      TableButton(
+                        icon: Icons.arrow_back,
+                        tooltip: 'Back',
+                        size: 84,
+                        iconSize: 54,
+                        onPressed: () => _goBack(provider),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: _Stakes(level: level, index: provider.state.currentLevelIndex),
+                      ),
+                      const SizedBox(width: 100),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: SizedBox.expand(
+                      child: FittedBox(
+                        child: Text(
+                          provider.formattedTime,
+                          // The line box is cut to the figures, so that they
+                          // and not empty leading fill the space.
+                          style: FeltType.display(
+                            400,
+                            weight: 640,
+                            width: 88,
+                            color: status == TimerStatus.paused ? Felt.boneMuted : Felt.bone,
+                          ).copyWith(height: 0.86),
                         ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 56),
-            ],
-          ),
-        );
-        // The round chip leaves the corner free for the way out, apart from
-        // the controls used during play.
-        return Stack(
-          children: [
-            Center(child: row),
-            Positioned(
-              left: 50,
-              bottom: 50,
-              child: TableButton(
-                icon: Icons.arrow_back,
-                tooltip: 'Back',
-                iconSize: 50,
-                onPressed: () => _goBack(provider),
-              ),
+                SizedBox(
+                  height: 48,
+                  child: Text(
+                    switch (status) {
+                      TimerStatus.paused => 'Paused',
+                      TimerStatus.stopped => finished ? 'Tournament over' : 'Ready',
+                      TimerStatus.running => '',
+                    },
+                    style: FeltType.text(34, weight: 600),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 48),
+                  child: LinearProgressIndicator(
+                    value: provider.levelProgress,
+                    minHeight: 16,
+                    borderRadius: BorderRadius.circular(8),
+                    backgroundColor: const Color(0x80001503),
+                    color: Felt.bone,
+                  ),
+                ),
+                const SizedBox(height: 22),
+                _Controls(
+                  provider: provider,
+                  onNewGame: () => _confirmNewGame(context, provider),
+                ),
+              ],
             ),
-          ],
-        );
-      },
+          ),
+          const SizedBox(width: 24),
+          SizedBox(
+            width: 330,
+            child: RepaintBoundary(child: TablePanel(child: _NextLevels(provider: provider))),
+          ),
+        ],
+      ),
     );
   }
 }
 
-/// What everyone has to post now.
+/// The level being played and what everyone has to post.
 class _Stakes extends StatelessWidget {
   final BlindLevel level;
   final int index;
@@ -200,6 +218,7 @@ class _Stakes extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ante = !level.isBreak && level.ante > 0;
     return AnimatedSwitcher(
       duration: MediaQuery.of(context).disableAnimations
           ? Duration.zero
@@ -208,153 +227,82 @@ class _Stakes extends StatelessWidget {
       // be unreadable.
       switchInCurve: const Interval(0.5, 1),
       switchOutCurve: const Interval(0.5, 1),
-      child: Column(
+      child: FittedBox(
         key: ValueKey(index),
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            height: 60,
-            child: Row(
-              children: [
-                Text(
-                  level.isBreak ? 'No blinds' : 'Blinds',
-                  style: FeltType.text(36, color: Felt.boneMuted, weight: 600),
-                ),
-                const SizedBox(width: 20),
-                if (!level.isBreak && level.ante > 0)
-                  Expanded(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerRight,
-                      child: Text(
-                        'Ante ${formatChips(level.ante)}',
-                        style: FeltType.display(56),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          SizedBox(
-            height: 164,
-            width: double.infinity,
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text(
-                levelLabel(level),
-                maxLines: 1,
-                style: FeltType.display(180, weight: 680).copyWith(height: 0.95),
-              ),
-            ),
-          ),
-        ],
+        fit: BoxFit.scaleDown,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            if (!level.isBreak) ...[
+              Text('Level ${index + 1}', style: FeltType.display(52, color: Felt.boneMuted)),
+              const SizedBox(width: 32),
+            ],
+            Text(levelLabel(level), style: FeltType.display(108)),
+            if (ante) ...[
+              const SizedBox(width: 32),
+              Text('Ante ${formatChips(level.ante)}', style: FeltType.display(52)),
+            ],
+          ],
+        ),
       ),
     );
   }
 }
 
-/// The next level as a big row, the two after it as small ones.
-class _Upcoming extends StatelessWidget {
+class _NextLevels extends StatelessWidget {
   final TournamentProvider provider;
 
-  const _Upcoming({required this.provider});
-
-  static String _duration(int seconds) =>
-      seconds < 60 ? '$seconds s' : formatDuration((seconds / 60).ceil());
+  const _NextLevels({required this.provider});
 
   @override
   Widget build(BuildContext context) {
-    final state = provider.state;
     final levels = provider.activeStructure!.levels;
-    final first = state.currentLevelIndex + 1;
-    final finished = state.status == TimerStatus.stopped && state.remainingSeconds == 0;
-    final toBreak = provider.secondsToNextBreak;
-    // Right before a break the next chip already says it.
-    final showBreak = toBreak != null && !levels[first].isBreak;
-
+    final first = provider.state.currentLevelIndex + 1;
     if (first >= levels.length) {
-      return Text(
-        finished ? 'Tournament over' : 'Final Level',
-        style: FeltType.display(64),
-      );
+      return Center(child: Text('Final Level', style: FeltType.display(52)));
     }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            Text('Next', style: FeltType.text(36, color: Felt.boneMuted, weight: 600)),
-            const SizedBox(width: 20),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(32, 28, 24, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Next Levels', style: FeltType.display(44)),
+          const SizedBox(height: 12),
+          for (var i = first; i < first + 3; i++)
             Expanded(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerRight,
-                child: Text(
-                  showBreak
-                      ? 'Break in ${_duration(toBreak)}'
-                      : '${_duration(provider.remainingTournamentSeconds)} to play',
-                  style: FeltType.text(30, color: Felt.boneMuted),
-                ),
-              ),
+              child: i < levels.length ? _level(i, levels[i], i == first) : const SizedBox(),
             ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        _row(first, levels[first], chip: 96, label: 70, details: 30),
-        if (first + 1 < levels.length) ...[
-          const SizedBox(height: 18),
-          Row(
-            children: [
-              for (var i = first + 1; i < first + 3; i++) ...[
-                if (i > first + 1) const SizedBox(width: 16),
-                Expanded(
-                  child: i < levels.length
-                      ? _row(i, levels[i], chip: 60, label: 38)
-                      : const SizedBox.shrink(),
-                ),
-              ],
-            ],
-          ),
         ],
-      ],
+      ),
     );
   }
 
-  Widget _row(
-    int index,
-    BlindLevel level, {
-    required double chip,
-    required double label,
-    double? details,
-  }) {
-    return Row(
-      children: [
-        LevelChip(index: index, level: level, size: chip),
-        SizedBox(width: chip * 0.2),
-        Expanded(
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(levelLabel(level), maxLines: 1, style: FeltType.display(label)),
-          ),
-        ),
-        if (details != null) ...[
-          const SizedBox(width: 12),
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 170),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                levelDetails(level).replaceFirst(' · ', '\n'),
-                textAlign: TextAlign.right,
-                style: FeltType.text(details, color: Felt.boneMuted),
-              ),
+  Widget _level(int index, BlindLevel level, bool next) {
+    return Container(
+      width: double.infinity,
+      alignment: Alignment.centerLeft,
+      decoration: const BoxDecoration(
+        border: Border(top: BorderSide(color: Felt.line, width: 1.5)),
+      ),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Level ${index + 1}',
+              style: FeltType.text(30, color: Felt.boneMuted, weight: 600),
             ),
-          ),
-        ],
-      ],
+            Text(
+              levelLabel(level),
+              style: FeltType.display(next ? 72 : 56),
+            ),
+            Text(levelDetails(level), style: FeltType.text(28, color: Felt.boneMuted)),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -369,40 +317,40 @@ class _Controls extends StatelessWidget {
   Widget build(BuildContext context) {
     final running = provider.state.status == TimerStatus.running;
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      mainAxisAlignment: MainAxisAlignment.center,
       children: [
         TableButton(
           icon: Icons.skip_previous,
           tooltip: 'Previous Level',
-          size: 90,
-          iconSize: 64,
+          size: 100,
+          iconSize: 66,
           onPressed: provider.state.currentLevelIndex > 0 ? provider.previousLevel : null,
         ),
-        // Filled only while it is needed to get the clock going.
-        TableButton(
+        const SizedBox(width: 32),
+        ChipButton(
           icon: running ? Icons.pause : Icons.play_arrow,
           tooltip: running ? 'Pause' : 'Play',
-          size: 128,
-          iconSize: 84,
-          primary: !running,
+          size: 140,
           onPressed: running
               ? provider.pause
               : provider.state.remainingSeconds > 0
                   ? provider.start
                   : null,
         ),
+        const SizedBox(width: 32),
         TableButton(
           icon: Icons.skip_next,
           tooltip: 'Next Level',
-          size: 90,
-          iconSize: 64,
+          size: 100,
+          iconSize: 66,
           onPressed: !provider.isLastLevel ? provider.nextLevel : null,
         ),
+        const SizedBox(width: 32),
         TableButton(
           icon: Icons.refresh,
           tooltip: 'New Game',
-          size: 78,
-          iconSize: 54,
+          size: 100,
+          iconSize: 58,
           onPressed: onNewGame,
         ),
       ],

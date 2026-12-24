@@ -90,25 +90,6 @@ class TournamentProvider extends ChangeNotifier {
     return 1.0 - (_state.remainingSeconds / total);
   }
 
-  /// Scheduled playing time left, including the current level.
-  int get remainingTournamentSeconds {
-    final levels = _activeStructure?.levels ?? const <BlindLevel>[];
-    return levels
-        .skip(_state.currentLevelIndex + 1)
-        .fold(_state.remainingSeconds, (sum, l) => sum + l.durationMinutes * 60);
-  }
-
-  /// Time until the next break starts, or null if none is ahead.
-  int? get secondsToNextBreak {
-    final levels = _activeStructure?.levels ?? const <BlindLevel>[];
-    var seconds = _state.remainingSeconds;
-    for (final l in levels.skip(_state.currentLevelIndex + 1)) {
-      if (l.isBreak) return seconds;
-      seconds += l.durationMinutes * 60;
-    }
-    return null;
-  }
-
   Future<void> init(int warningSeconds) async {
     _warningSeconds = warningSeconds;
     _structures = await _storageService.loadStructures();

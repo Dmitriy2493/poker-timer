@@ -36,6 +36,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/sounds/
+    - assets/images/
     - assets/fonts/OFL.txt
   fonts:
     - family: Bricolage

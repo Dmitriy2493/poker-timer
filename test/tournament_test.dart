@@ -96,19 +96,6 @@ void main() {
     expect(audio.played.where((s) => s == 'levelEnd'), hasLength(1));
   });
 
-  testWidgets('time left to play and to the next break', (tester) async {
-    final rest = BlindLevel(smallBlind: 0, bigBlind: 0, durationMinutes: 5, isBreak: true);
-    setUpProvider(tester, [level(25, 2), level(50, 3), rest, level(75, 10)]);
-    provider.start();
-    await run(tester, 10);
-    expect(provider.remainingTournamentSeconds, 20 * 60 - 10);
-    expect(provider.secondsToNextBreak, 5 * 60 - 10);
-    provider.nextLevel();
-    provider.nextLevel();
-    expect(provider.secondsToNextBreak, isNull);
-    provider.stop();
-  });
-
   test('the standard tournament has 21 rising levels in 5 hours', () {
     final structure = Structure.defaultStructure();
     final blinds = structure.levels.map((l) => l.smallBlind).toList();

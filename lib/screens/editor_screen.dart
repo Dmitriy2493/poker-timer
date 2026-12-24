@@ -4,10 +4,10 @@ import '../models/blind_level.dart';
 import '../models/structure.dart';
 import '../providers/tournament_provider.dart';
 import '../theme/felt_theme.dart';
+import '../utils/formatters.dart';
 import '../widgets/level_edit_sheet.dart';
-import '../widgets/poker_chip.dart';
 import '../widgets/table_controls.dart';
-import '../widgets/structure_layout.dart';
+import '../widgets/table_surface.dart';
 
 class EditorScreen extends StatefulWidget {
   final Structure structure;
@@ -42,86 +42,87 @@ class _EditorScreenState extends State<EditorScreen> {
       data: tableTheme,
       child: Scaffold(
         resizeToAvoidBottomInset: false,
-        body: StructureLayout(
-          title: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                widget.isNew ? 'New Structure' : 'Edit Structure',
-                style: FeltType.display(52),
-              ),
-              const SizedBox(height: 20),
-              Text('Name', style: FeltType.text(24, color: Felt.boneMuted)),
-              const SizedBox(height: 8),
-              TextField(
-                controller: _nameCtrl,
-                cursorColor: Felt.bone,
-                cursorWidth: 3,
-                style: FeltType.text(28, weight: 600),
-                decoration: wellDecoration(),
-              ),
-              const SizedBox(height: 8),
-            ],
-          ),
-          levels: _levels,
-          actions: Row(
-            children: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Cancel'),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: SizedBox(
-                  height: 88,
-                  child: FilledButton(onPressed: _save, child: const Text('Save')),
-                ),
-              ),
-            ],
-          ),
-          body: Padding(
-            padding: const EdgeInsets.only(top: 40, bottom: 60),
-            child: Column(
-              children: [
-                Expanded(
-                  child: _levels.isEmpty
-                      ? Center(
-                          child: Text(
-                            'No levels yet.\nTap + to add.',
-                            textAlign: TextAlign.center,
-                            style: FeltType.text(30, color: Felt.boneMuted),
-                          ),
-                        )
-                      : _buildLevels(),
-                ),
-                const SizedBox(height: 20),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    TableButton(
-                      icon: Icons.delete_outline,
-                      tooltip: 'Delete Last Level',
-                      onPressed: _levels.isNotEmpty
-                          ? () => setState(() => _levels.removeLast())
-                          : null,
+        body: TableSurface(
+          child: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 32),
+              child: Column(
+                children: [
+                  TableBar(
+                    leading: TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text('Cancel'),
                     ),
-                    const SizedBox(width: 20),
-                    TableButton(
-                      icon: Icons.coffee,
-                      tooltip: 'Add Break',
-                      onPressed: _addBreak,
+                    title: widget.isNew ? 'New Structure' : 'Edit Structure',
+                    trailing: FilledButton(onPressed: _save, child: const Text('Save')),
+                  ),
+                  Row(
+                    children: [
+                      Text('Name', style: FeltType.text(30, color: Felt.boneMuted)),
+                      const SizedBox(width: 24),
+                      Expanded(
+                        child: TextField(
+                          controller: _nameCtrl,
+                          cursorColor: Felt.bone,
+                          cursorWidth: 3,
+                          style: FeltType.text(30, weight: 600),
+                          decoration: wellDecoration(),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 20),
+                  Expanded(
+                    child: TablePanel(
+                      child: _levels.isEmpty
+                          ? Center(
+                              child: Text(
+                                'No levels yet.\nTap + to add.',
+                                textAlign: TextAlign.center,
+                                style: FeltType.text(32, color: Felt.boneMuted),
+                              ),
+                            )
+                          : _buildLevels(),
                     ),
-                    const SizedBox(width: 20),
-                    TableButton(
-                      icon: Icons.add,
-                      tooltip: 'Add Level',
-                      size: 88,
-                      primary: true,
-                      onPressed: _addLevel,
-                    ),
-                  ],
-                ),
-              ],
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '${_levels.length} levels, '
+                          '${formatDuration(_levels.fold(0, (s, l) => s + l.durationMinutes))}',
+                          style: FeltType.text(30, color: Felt.boneMuted),
+                        ),
+                      ),
+                      TableButton(
+                        icon: Icons.delete_outline,
+                        tooltip: 'Delete Last Level',
+                        size: 88,
+                        onPressed: _levels.isNotEmpty
+                            ? () => setState(() => _levels.removeLast())
+                            : null,
+                      ),
+                      const SizedBox(width: 16),
+                      TableButton(
+                        icon: Icons.coffee,
+                        tooltip: 'Add Break',
+                        size: 88,
+                        onPressed: _addBreak,
+                      ),
+                      const SizedBox(width: 16),
+                      TableButton(
+                        icon: Icons.add,
+                        tooltip: 'Add Level',
+                        size: 88,
+                        primary: true,
+                        onPressed: _addLevel,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 20),
+                ],
+              ),
             ),
           ),
         ),
@@ -135,7 +136,6 @@ class _EditorScreenState extends State<EditorScreen> {
       itemCount: _levels.length,
       proxyDecorator: (child, _, _) => Material(
         color: Felt.panel,
-        borderRadius: BorderRadius.circular(46),
         child: child,
       ),
       onReorder: (oldIndex, newIndex) {
@@ -147,38 +147,17 @@ class _EditorScreenState extends State<EditorScreen> {
       },
       itemBuilder: (context, index) {
         final level = _levels[index];
-        return InkWell(
+        return LevelRow(
           key: ObjectKey(level),
-          borderRadius: BorderRadius.circular(46),
+          index: index,
+          level: level,
           onTap: () => _editLevel(index),
-          child: SizedBox(
-            height: 92,
-            child: Row(
-              children: [
-                const SizedBox(width: 10),
-                LevelChip(index: index, level: level, size: 72),
-                const SizedBox(width: 24),
-                Expanded(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text(levelLabel(level), maxLines: 1, style: FeltType.display(44)),
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Text(
-                  levelDetails(level),
-                  style: FeltType.text(26, color: Felt.boneMuted),
-                ),
-                ReorderableDragStartListener(
-                  index: index,
-                  child: const SizedBox(
-                    width: 84,
-                    height: 92,
-                    child: Icon(Icons.drag_handle, size: 38, color: Felt.boneFaint),
-                  ),
-                ),
-              ],
+          trailing: ReorderableDragStartListener(
+            index: index,
+            child: const SizedBox(
+              width: 96,
+              height: 80,
+              child: Icon(Icons.drag_handle, size: 40, color: Felt.boneFaint),
             ),
           ),
         );
