@@ -12,6 +12,6 @@ String _shorten(int amount, int unit) =>
 String formatDuration(int totalMinutes) {
   final h = totalMinutes ~/ 60;
   final m = totalMinutes % 60;
-  if (h > 0) return '${h}h ${m}m';
+  if (h > 0) return m > 0 ? '${h}h ${m}m' : '${h}h';
   return '${m}m';
 }

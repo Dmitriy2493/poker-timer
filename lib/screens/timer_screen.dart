@@ -319,6 +319,8 @@ class _Controls extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
+        // Balances the reset button, so that play is right below the clock.
+        const SizedBox(width: 132),
         TableButton(
           icon: Icons.skip_previous,
           tooltip: 'Previous Level',

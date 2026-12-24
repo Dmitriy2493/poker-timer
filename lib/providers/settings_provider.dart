@@ -9,7 +9,6 @@ class SettingsProvider extends ChangeNotifier {
   bool get soundEnabled => _box.get('soundEnabled', defaultValue: true) as bool;
   bool get vibrationEnabled => _box.get('vibrationEnabled', defaultValue: true) as bool;
   bool get keepAwake => _box.get('keepAwake', defaultValue: true) as bool;
-  bool get darkMode => _box.get('darkMode', defaultValue: true) as bool;
   int get warningSeconds => _box.get('warningSeconds', defaultValue: 60) as int;
 
   Future<void> init() async {
@@ -28,11 +27,6 @@ class SettingsProvider extends ChangeNotifier {
 
   Future<void> setKeepAwake(bool value) async {
     await _box.put('keepAwake', value);
-    notifyListeners();
-  }
-
-  Future<void> setDarkMode(bool value) async {
-    await _box.put('darkMode', value);
     notifyListeners();
   }
 

@@ -74,7 +74,7 @@ Future<void> showTableSheet(BuildContext context, WidgetBuilder builder) {
       side: BorderSide(color: Felt.line, width: 2),
       borderRadius: BorderRadius.vertical(top: Radius.circular(48)),
     ),
-    builder: (ctx) => Theme(data: tableTheme, child: Builder(builder: builder)),
+    builder: builder,
   );
 }
 

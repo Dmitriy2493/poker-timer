@@ -72,20 +72,14 @@ class _PokerTimerAppState extends State<PokerTimerApp> {
 
   @override
   Widget build(BuildContext context) {
-    return Consumer<SettingsProvider>(
-      builder: (context, settings, _) {
-        return MaterialApp(
-          title: 'Poker Timer',
-          debugShowCheckedModeBanner: false,
-          themeMode: settings.darkMode ? ThemeMode.dark : ThemeMode.light,
-          theme: lightTheme,
-          darkTheme: tableTheme,
-          builder: (_, child) => ScaledCanvas(child: child!),
-          home: _initialized
-              ? const HomeScreen()
-              : const TableSurface(child: SizedBox.expand()),
-        );
-      },
+    return MaterialApp(
+      title: 'Poker Timer',
+      debugShowCheckedModeBanner: false,
+      theme: tableTheme,
+      builder: (_, child) => ScaledCanvas(child: child!),
+      home: _initialized
+          ? const HomeScreen()
+          : const TableSurface(child: SizedBox.expand()),
     );
   }
 }

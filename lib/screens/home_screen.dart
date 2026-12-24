@@ -5,7 +5,7 @@ import '../models/structure.dart';
 import '../models/blind_level.dart';
 import '../theme/felt_theme.dart';
 import '../widgets/level_edit_sheet.dart';
-import '../widgets/pair_of_twos.dart';
+import '../widgets/pocket_hand.dart';
 import '../widgets/table_controls.dart';
 import '../widgets/table_surface.dart';
 import 'timer_screen.dart';
@@ -47,57 +47,58 @@ class HomeScreen extends StatelessWidget {
         child: SafeArea(
           child: Stack(
             children: [
-              Container(
-                padding: const EdgeInsets.only(top: 96),
-                alignment: Alignment.center,
-                child: SizedBox(
-                  width: 560,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const Center(child: PairOfTwos(height: 270)),
-                      const SizedBox(height: 40),
-                      SizedBox(
-                        height: 100,
-                        child: FilledButton(
-                          style: _primaryStyle,
-                          onPressed: () => _showTournamentOptions(context, provider),
-                          child: const Text('Start New Tournament'),
-                        ),
-                      ),
-                      if (last != null) ...[
-                        const SizedBox(height: 16),
-                        SizedBox(
-                          height: 84,
-                          child: TextButton(
-                            onPressed: () => provider.selectStructure(last),
-                            style: TextButton.styleFrom(
-                              foregroundColor: Felt.bone,
-                              backgroundColor: Felt.well,
-                              textStyle: FeltType.text(28, weight: 600),
-                              shape: const StadiumBorder(),
-                            ),
-                            child: Text(
-                              'Continue: ${last.name}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+              Center(
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const PocketHand(height: 360),
+                    const SizedBox(width: 48),
+                    SizedBox(
+                      width: 500,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            'Poker\nTimer',
+                            style: FeltType.display(136, weight: 760).copyWith(height: 0.86),
+                          ),
+                          const SizedBox(height: 44),
+                          SizedBox(
+                            height: 100,
+                            child: FilledButton(
+                              style: _primaryStyle,
+                              onPressed: () => _showTournamentOptions(context, provider),
+                              child: const Text('Start New Tournament'),
                             ),
                           ),
-                        ),
-                      ],
-                    ],
-                  ),
+                          if (last != null) ...[
+                            const SizedBox(height: 16),
+                            SizedBox(
+                              height: 84,
+                              child: TextButton(
+                                onPressed: () => provider.selectStructure(last),
+                                style: TextButton.styleFrom(
+                                  foregroundColor: Felt.bone,
+                                  backgroundColor: Felt.well,
+                                  textStyle: FeltType.text(28, weight: 600),
+                                  shape: const StadiumBorder(),
+                                ),
+                                child: Text(
+                                  'Continue: ${last.name}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 32),
-                child: TableBar(
-                  leading: const SizedBox(width: 76),
-                  title: 'Poker Timer',
-                  trailing: _settingsButton(context),
-                ),
-              ),
+              Positioned(top: 18, right: 32, child: _settingsButton(context)),
             ],
           ),
         ),

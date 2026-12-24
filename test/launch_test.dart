@@ -9,7 +9,7 @@ import 'package:poker_timer/models/structure.dart';
 import 'package:poker_timer/providers/settings_provider.dart';
 import 'package:poker_timer/providers/tournament_provider.dart';
 import 'package:poker_timer/services/storage_service.dart';
-import 'package:poker_timer/widgets/pair_of_twos.dart';
+import 'package:poker_timer/widgets/pocket_hand.dart';
 import 'package:provider/provider.dart';
 
 import 'support/fake_audio.dart';
@@ -52,8 +52,20 @@ void main() {
   testWidgets('first launch shows the start screen with the cards', (tester) async {
     await launch(tester);
     expect(find.text('Start New Tournament'), findsOneWidget);
-    expect(find.byType(PairOfTwos), findsOneWidget);
+    expect(find.byType(PocketHand), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a tap on the cards deals another hand', (tester) async {
+    await launch(tester);
+    expect(find.text('Ducks'), findsOneWidget);
+    await tester.tap(find.byType(PocketHand));
+    await tester.pumpAndSettle();
+    expect(find.text('Ducks'), findsNothing);
+    expect(
+      Hand.all.where((h) => find.text(h.nickname).evaluate().isNotEmpty),
+      hasLength(1),
+    );
   });
 
   /// Taps something that writes to Hive, which needs real time to finish.
@@ -80,7 +92,7 @@ void main() {
       await storage.saveLastStructureId('2');
     });
     await launch(tester);
-    expect(find.byType(PairOfTwos), findsOneWidget);
+    expect(find.byType(PocketHand), findsOneWidget);
     await tapAndStore(tester, find.text('Continue: Friday game'));
     expect(find.text('1 / 2'), findsOneWidget);
   });

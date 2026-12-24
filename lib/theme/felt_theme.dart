@@ -12,12 +12,13 @@ abstract final class Felt {
   static const line = Color(0x33E6DAC3);
 
   static const bone = Color(0xFFE6DAC3);
-  static const boneMuted = Color(0xFFB4C2AC);
+  static const boneMuted = Color(0xFFC2C5AC);
   static const boneFaint = Color(0xFF8CA386);
   static const ink = Color(0xFF0B1F0D);
 
   static const card = Color(0xFFD9CEB8);
   static const cardRed = Color(0xFFB2301F);
+  static const chipBlack = Color(0xFF1E2A20);
 
   /// Laid over the cloth when time is running out. The pattern stays visible.
   static const warning = Color(0xC7821209);
@@ -60,35 +61,26 @@ abstract final class FeltType {
       );
 }
 
-/// Theme of settings and dialogs, which follow the Dark Mode setting. The
-/// table itself always looks the same.
-ThemeData _feltThemeData(Brightness brightness) {
-  final dark = brightness == Brightness.dark;
-  final surface = dark ? const Color(0xFF062A0B) : const Color(0xFFCFC6B3);
-  final raised = dark ? const Color(0xFF0C3A13) : const Color(0xFFDDD5C4);
-  final onSurface = dark ? Felt.bone : Felt.ink;
-  final muted = dark ? Felt.boneMuted : const Color(0xFF45543F);
-  final primary = dark ? Felt.bone : const Color(0xFF0B4A12);
-  final onPrimary = dark ? Felt.ink : const Color(0xFFEDE5D4);
+/// The app always looks like the table, day or night.
+final ThemeData tableTheme = _buildTheme();
 
+ThemeData _buildTheme() {
   final scheme = ColorScheme.fromSeed(
     seedColor: Felt.cloth,
-    brightness: brightness,
+    brightness: Brightness.dark,
   ).copyWith(
-    primary: primary,
-    onPrimary: onPrimary,
-    surface: surface,
-    onSurface: onSurface,
-    onSurfaceVariant: muted,
-    surfaceContainer: raised,
-    surfaceContainerHigh: raised,
-    surfaceContainerHighest: dark ? const Color(0xFF1A4F20) : const Color(0xFFBDB39E),
-    outline: muted,
-    error: dark ? Felt.danger : Felt.cardRed,
+    primary: Felt.bone,
+    onPrimary: Felt.ink,
+    surface: Felt.panel,
+    onSurface: Felt.bone,
+    onSurfaceVariant: Felt.boneMuted,
+    surfaceContainerHighest: const Color(0xFF1A4F20),
+    outline: Felt.boneMuted,
+    error: Felt.danger,
   );
 
   TextStyle t(double size, [double weight = 520]) =>
-      FeltType.text(size, color: onSurface, weight: weight);
+      FeltType.text(size, color: Felt.bone, weight: weight);
 
   final buttonShape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(40));
   const buttonSize = Size(140, 72);
@@ -97,7 +89,7 @@ ThemeData _feltThemeData(Brightness brightness) {
   return ThemeData(
     useMaterial3: true,
     colorScheme: scheme,
-    scaffoldBackgroundColor: surface,
+    scaffoldBackgroundColor: Felt.cloth,
     fontFamily: FeltType.family,
     textTheme: TextTheme(
       titleLarge: t(34, 680),
@@ -107,20 +99,23 @@ ThemeData _feltThemeData(Brightness brightness) {
       bodySmall: t(20),
       labelLarge: t(26, 650),
     ),
-    iconTheme: IconThemeData(size: 34, color: onSurface),
+    iconTheme: IconThemeData(size: 34, color: Felt.bone),
     dialogTheme: DialogThemeData(
-      backgroundColor: raised,
-      titleTextStyle: FeltType.display(44, color: onSurface),
-      contentTextStyle: FeltType.text(26, color: muted),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(36)),
+      backgroundColor: Felt.panel,
+      titleTextStyle: FeltType.display(44, color: Felt.bone),
+      contentTextStyle: FeltType.text(26, color: Felt.boneMuted),
+      shape: RoundedRectangleBorder(
+        side: const BorderSide(color: Felt.line, width: 2),
+        borderRadius: BorderRadius.circular(36),
+      ),
       insetPadding: const EdgeInsets.all(48),
       actionsPadding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
       constraints: const BoxConstraints(minWidth: 480, maxWidth: 640),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        backgroundColor: primary,
-        foregroundColor: onPrimary,
+        backgroundColor: Felt.bone,
+        foregroundColor: Felt.ink,
         textStyle: FeltType.text(26, weight: 680),
         minimumSize: buttonSize,
         padding: buttonPadding,
@@ -130,7 +125,7 @@ ThemeData _feltThemeData(Brightness brightness) {
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
-        foregroundColor: onSurface,
+        foregroundColor: Felt.bone,
         textStyle: FeltType.text(26, weight: 600),
         minimumSize: buttonSize,
         padding: buttonPadding,
@@ -154,8 +149,3 @@ ThemeData _feltThemeData(Brightness brightness) {
     ),
   );
 }
-
-/// Also used, whatever the setting, for sheets and fields lying on the table.
-final ThemeData tableTheme = _feltThemeData(Brightness.dark);
-
-final ThemeData lightTheme = _feltThemeData(Brightness.light);
