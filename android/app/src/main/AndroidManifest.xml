@@ -7,7 +7,7 @@
         android:resizeable="true"
         android:anyDensity="true" />
     <application
-        android:label="Poker Timer"
+        android:label="Poker Timer 2"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <!-- Android 16 otherwise ignores screenOrientation on large screens -->

@@ -73,7 +73,7 @@ class _PokerTimerAppState extends State<PokerTimerApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Poker Timer',
+      title: 'Poker Timer 2',
       debugShowCheckedModeBanner: false,
       theme: tableTheme,
       builder: (_, child) => ScaledCanvas(child: child!),
