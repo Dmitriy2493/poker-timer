@@ -9,6 +9,7 @@ import 'package:poker_timer/models/structure.dart';
 import 'package:poker_timer/providers/settings_provider.dart';
 import 'package:poker_timer/providers/tournament_provider.dart';
 import 'package:poker_timer/services/storage_service.dart';
+import 'package:poker_timer/widgets/pair_of_twos.dart';
 import 'package:provider/provider.dart';
 
 import 'support/fake_audio.dart';
@@ -51,7 +52,7 @@ void main() {
   testWidgets('first launch shows the start screen with the cards', (tester) async {
     await launch(tester);
     expect(find.text('Start New Tournament'), findsOneWidget);
-    expect(find.byType(Image), findsOneWidget);
+    expect(find.byType(PairOfTwos), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -79,9 +80,9 @@ void main() {
       await storage.saveLastStructureId('2');
     });
     await launch(tester);
-    expect(find.byType(Image), findsOneWidget);
+    expect(find.byType(PairOfTwos), findsOneWidget);
     await tapAndStore(tester, find.text('Continue: Friday game'));
-    expect(find.text('Blinds: 1/2'), findsOneWidget);
+    expect(find.text('1 / 2'), findsOneWidget);
   });
 
   testWidgets('a custom tournament opens after saving', (tester) async {
@@ -96,7 +97,7 @@ void main() {
     await tester.pumpAndSettle();
     await tapAndStore(tester, find.text('Save'));
     expect(find.text('Custom Tournament'), findsOneWidget);
-    expect(find.text('Blinds: 25/50'), findsOneWidget);
+    expect(find.text('25 / 50'), findsOneWidget);
   });
 
   testWidgets('cancelling a custom tournament stores nothing', (tester) async {
@@ -111,7 +112,7 @@ void main() {
     expect(await storage.loadStructures(), isEmpty);
   });
 
-  for (final size in const [Size(320, 568), Size(360, 640), Size(640, 360), Size(1280, 800)]) {
+  for (final size in const [Size(960, 540), Size(1280, 800), Size(1920, 1080), Size(3840, 2160)]) {
     testWidgets('timer fits $size; system back asks, then stops', (tester) async {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
@@ -131,7 +132,26 @@ void main() {
       expect(find.text('Leave Tournament'), findsOneWidget);
       await tester.tap(find.text('Leave'));
       await tester.pumpAndSettle();
-      expect(find.text('Blinds: 25/50'), findsOneWidget);
+      expect(find.text('25 / 50'), findsOneWidget);
     });
   }
+
+  testWidgets('panels of any size show the same picture', (tester) async {
+    addTearDown(tester.view.reset);
+    tester.view.devicePixelRatio = 1;
+    await launch(tester);
+    Future<Rect> startButton(Size size) async {
+      tester.view.physicalSize = size;
+      await tester.pumpAndSettle();
+      return tester.getRect(find.text('Start New Tournament'));
+    }
+
+    final small = await startButton(const Size(960, 540));
+    final large = await startButton(const Size(3840, 2160));
+    expect(large.width, closeTo(small.width * 4, 0.1));
+    expect(large.top, closeTo(small.top * 4, 0.1));
+
+    await startButton(const Size(400, 800)); // not designed for, must not throw
+    expect(tester.takeException(), isNull);
+  });
 }

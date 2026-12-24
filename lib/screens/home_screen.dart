@@ -3,8 +3,13 @@ import 'package:provider/provider.dart';
 import '../providers/tournament_provider.dart';
 import '../models/structure.dart';
 import '../models/blind_level.dart';
-import '../utils/formatters.dart';
+import '../theme/felt_theme.dart';
 import '../widgets/level_edit_sheet.dart';
+import '../widgets/pair_of_twos.dart';
+import '../widgets/poker_chip.dart';
+import '../widgets/table_controls.dart';
+import '../widgets/structure_layout.dart';
+import '../widgets/table_surface.dart';
 import 'timer_screen.dart';
 import 'editor_screen.dart';
 import 'settings_screen.dart';
@@ -31,75 +36,78 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
+  void _openSettings(BuildContext context) => Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const SettingsScreen()),
+      );
+
   Widget _buildStartScreen(BuildContext context, TournamentProvider provider) {
     final last = provider.lastStructure;
     return Scaffold(
-      backgroundColor: Colors.black,
-      appBar: AppBar(
-        backgroundColor: Colors.black,
-        surfaceTintColor: Colors.transparent,
-        title: const Text(
-          'Poker Timer',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
-        ),
-        centerTitle: true,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.settings, color: Colors.white54),
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const SettingsScreen()),
-            ),
-          ),
-        ],
-      ),
-      body: Center(
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
+      resizeToAvoidBottomInset: false,
+      body: TableSurface(
+        child: SafeArea(
+          child: Stack(
             children: [
-              Image.asset(
-                'assets/images/poker_cards.png',
-                width: 160,
-                height: 130,
-                fit: BoxFit.contain,
-              ),
-              const SizedBox(height: 32),
-              SizedBox(
-                width: 280,
-                child: FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: Colors.black,
-                    padding: const EdgeInsets.symmetric(vertical: 18),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  ),
-                  onPressed: () => _showTournamentOptions(context, provider),
-                  child: const Text(
-                    'Start New Tournament',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
-                  ),
+              Center(
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const PairOfTwos(height: 370),
+                    const SizedBox(width: 72),
+                    SizedBox(
+                      width: 460,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Poker Timer', style: FeltType.display(104, weight: 740)),
+                          const SizedBox(height: 44),
+                          SizedBox(
+                            width: double.infinity,
+                            height: 100,
+                            child: FilledButton(
+                              style: _primaryStyle,
+                              onPressed: () => _showTournamentOptions(context, provider),
+                              child: const Text('Start New Tournament'),
+                            ),
+                          ),
+                          if (last != null) ...[
+                            const SizedBox(height: 20),
+                            SizedBox(
+                              width: double.infinity,
+                              height: 84,
+                              child: OutlinedButton(
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: Felt.bone,
+                                  textStyle: FeltType.text(26, weight: 600),
+                                  side: const BorderSide(color: Felt.line, width: 2),
+                                  shape: const StadiumBorder(),
+                                ),
+                                onPressed: () => provider.selectStructure(last),
+                                child: Text(
+                                  'Continue: ${last.name}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              if (last != null) ...[
-                const SizedBox(height: 12),
-                SizedBox(
-                  width: 280,
-                  child: TextButton(
-                    style: TextButton.styleFrom(
-                      foregroundColor: Colors.white70,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                    ),
-                    onPressed: () => provider.selectStructure(last),
-                    child: Text(
-                      'Continue: ${last.name}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 16),
-                    ),
-                  ),
+              Positioned(
+                right: 72,
+                bottom: 60,
+                child: TableButton(
+                  icon: Icons.settings,
+                  tooltip: 'Settings',
+                  onPressed: () => _openSettings(context),
                 ),
-              ],
+              ),
             ],
           ),
         ),
@@ -107,47 +115,56 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
+  static final _primaryStyle = FilledButton.styleFrom(
+    backgroundColor: Felt.bone,
+    foregroundColor: Felt.ink,
+    textStyle: FeltType.text(32, weight: 700),
+    iconSize: 48,
+    shape: const StadiumBorder(),
+  );
+
   void _showTournamentOptions(BuildContext context, TournamentProvider provider) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: const Color(0xFF1C1C1E),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (ctx) => SafeArea(
+    showTableSheet(
+      context,
+      (ctx) => SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(40, 36, 40, 44),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Padding(
-              padding: EdgeInsets.all(16),
-              child: Text(
-                'Choose Tournament Type',
-                style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w600),
+            Text('Choose Tournament Type', style: FeltType.display(44)),
+            const SizedBox(height: 32),
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: _TypeCard(
+                      picture: LevelStack(levels: Structure.defaultStructure().levels),
+                      title: 'Standard Tournament',
+                      subtitle: '21-level predefined structure',
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        _addDefaultStructure(context, provider);
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 24),
+                  Expanded(
+                    child: _TypeCard(
+                      picture: const Center(
+                        child: Icon(Icons.edit_note, size: 110, color: Felt.boneMuted),
+                      ),
+                      title: 'Custom Tournament',
+                      subtitle: 'Create your own blind structure',
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        _createCustomStructure(context, provider);
+                      },
+                    ),
+                  ),
+                ],
               ),
             ),
-            const Divider(color: Colors.white12, height: 1),
-            ListTile(
-              leading: const Icon(Icons.casino, color: Colors.white54),
-              title: const Text('Standard Tournament', style: TextStyle(color: Colors.white)),
-              subtitle: const Text('21-level predefined structure', style: TextStyle(color: Colors.white38)),
-              trailing: const Icon(Icons.chevron_right, color: Colors.white24),
-              onTap: () {
-                Navigator.pop(ctx);
-                _addDefaultStructure(context, provider);
-              },
-            ),
-            const Divider(color: Colors.white12, height: 1, indent: 16, endIndent: 16),
-            ListTile(
-              leading: const Icon(Icons.edit_note, color: Colors.white54),
-              title: const Text('Custom Tournament', style: TextStyle(color: Colors.white)),
-              subtitle: const Text('Create your own blind structure', style: TextStyle(color: Colors.white38)),
-              trailing: const Icon(Icons.chevron_right, color: Colors.white24),
-              onTap: () {
-                Navigator.pop(ctx);
-                _createCustomStructure(context, provider);
-              },
-            ),
-            const SizedBox(height: 16),
           ],
         ),
       ),
@@ -161,109 +178,71 @@ class HomeScreen extends StatelessWidget {
     List<BlindLevel> levels,
   ) {
     return Scaffold(
-      backgroundColor: Colors.black,
-      appBar: AppBar(
-        backgroundColor: Colors.black,
-        surfaceTintColor: Colors.transparent,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios, color: Colors.white70),
-          onPressed: provider.deselectStructure,
-        ),
+      resizeToAvoidBottomInset: false,
+      body: StructureLayout(
         title: Text(
           structure.name,
-          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: FeltType.display(52),
         ),
-        centerTitle: true,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.settings, color: Colors.white54),
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const SettingsScreen()),
-            ),
-          ),
-        ],
-      ),
-      body: ListView.separated(
-        padding: const EdgeInsets.only(bottom: 80),
-        itemCount: levels.length,
-        separatorBuilder: (context, index) =>
-            const Divider(color: Colors.white12, height: 1, indent: 20, endIndent: 20),
-        itemBuilder: (context, index) {
-          final level = levels[index];
-          return InkWell(
-            onTap: () => _editLevel(context, provider, structure, index),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          level.isBreak
-                              ? level.label ?? 'Break'
-                              : 'Blinds: ${formatChips(level.smallBlind)}/${formatChips(level.bigBlind)}',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 18,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'Level: ${index + 1}',
-                          style: const TextStyle(color: Colors.white38, fontSize: 14),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Text(
-                    'Time: ${level.durationMinutes}m',
-                    style: const TextStyle(color: Colors.white54, fontSize: 16),
-                  ),
-                  const SizedBox(width: 8),
-                  const Icon(Icons.chevron_right, color: Colors.white24, size: 20),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
-      bottomNavigationBar: SafeArea(
-        child: Container(
-          color: Colors.black,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: Row(
-            children: [
-              Expanded(
-                child: FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: Colors.black,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                  ),
-                  onPressed: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const TimerScreen()),
-                  ),
-                  icon: const Icon(Icons.play_arrow),
-                  label: const Text('Start', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+        levels: levels,
+        actions: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              width: double.infinity,
+              height: 100,
+              child: FilledButton.icon(
+                style: _primaryStyle,
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const TimerScreen()),
                 ),
+                icon: const Icon(Icons.play_arrow),
+                label: const Text('Start'),
               ),
-              const SizedBox(width: 12),
-              IconButton(
-                icon: const Icon(Icons.delete_outline, color: Colors.white38),
-                tooltip: 'Delete Structure',
-                onPressed: () => _confirmDelete(context, provider, structure),
-              ),
-              IconButton(
-                icon: const Icon(Icons.add, color: Colors.white70, size: 28),
-                tooltip: 'Add Level',
-                onPressed: () => _addLevel(context, provider, structure),
-              ),
-            ],
+            ),
+            const SizedBox(height: 20),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                TableButton(
+                  icon: Icons.arrow_back,
+                  tooltip: 'Back',
+                  onPressed: provider.deselectStructure,
+                ),
+                TableButton(
+                  icon: Icons.settings,
+                  tooltip: 'Settings',
+                  onPressed: () => _openSettings(context),
+                ),
+                TableButton(
+                  icon: Icons.delete_outline,
+                  tooltip: 'Delete Structure',
+                  onPressed: () => _confirmDelete(context, provider, structure),
+                ),
+                TableButton(
+                  icon: Icons.add,
+                  tooltip: 'Add Level',
+                  onPressed: () => _addLevel(context, provider, structure),
+                ),
+              ],
+            ),
+          ],
+        ),
+        body: GridView.builder(
+          padding: const EdgeInsets.symmetric(vertical: 52),
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 3,
+            mainAxisExtent: 88,
+            crossAxisSpacing: 8,
+          ),
+          itemCount: levels.length,
+          itemBuilder: (context, index) => _LevelTile(
+            index: index,
+            level: levels[index],
+            onTap: () => _editLevel(context, provider, structure, index),
           ),
         ),
       ),
@@ -271,14 +250,9 @@ class HomeScreen extends StatelessWidget {
   }
 
   void _editLevel(BuildContext context, TournamentProvider provider, Structure structure, int index) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: const Color(0xFF1C1C1E),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (_) => LevelEditSheet(
+    showTableSheet(
+      context,
+      (_) => LevelEditSheet(
         level: structure.levels[index],
         onSave: (updated) {
           final newLevels = List.of(structure.levels);
@@ -365,6 +339,96 @@ class HomeScreen extends StatelessWidget {
     Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => EditorScreen(structure: newStructure, isNew: true)),
+    );
+  }
+}
+
+class _TypeCard extends StatelessWidget {
+  final Widget picture;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  const _TypeCard({
+    required this.picture,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final shape = RoundedRectangleBorder(
+      side: const BorderSide(color: Felt.line, width: 2),
+      borderRadius: BorderRadius.circular(32),
+    );
+    return Material(
+      color: Felt.well,
+      shape: shape,
+      child: InkWell(
+        customBorder: shape,
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(28),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(height: 190, child: picture),
+              const SizedBox(height: 28),
+              Text(title, textAlign: TextAlign.center, style: FeltType.display(36)),
+              const SizedBox(height: 6),
+              Text(
+                subtitle,
+                textAlign: TextAlign.center,
+                style: FeltType.text(22, color: Felt.boneMuted),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _LevelTile extends StatelessWidget {
+  final int index;
+  final BlindLevel level;
+  final VoidCallback onTap;
+
+  const _LevelTile({required this.index, required this.level, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(44),
+      onTap: onTap,
+      child: Row(
+        children: [
+          const SizedBox(width: 8),
+          LevelChip(index: index, level: level, size: 68),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(levelLabel(level), maxLines: 1, style: FeltType.display(38)),
+                ),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    levelDetails(level),
+                    maxLines: 1,
+                    style: FeltType.text(22, color: Felt.boneMuted),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

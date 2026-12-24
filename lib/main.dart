@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:provider/provider.dart';
 import 'models/blind_level.dart';
@@ -8,9 +9,17 @@ import 'providers/tournament_provider.dart';
 import 'services/audio_service.dart';
 import 'services/storage_service.dart';
 import 'screens/home_screen.dart';
+import 'theme/felt_theme.dart';
+import 'widgets/scaled_canvas.dart';
+import 'widgets/table_surface.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  await SystemChrome.setPreferredOrientations([
+    DeviceOrientation.landscapeLeft,
+    DeviceOrientation.landscapeRight,
+  ]);
 
   // Init Hive
   await Hive.initFlutter();
@@ -69,23 +78,12 @@ class _PokerTimerAppState extends State<PokerTimerApp> {
           title: 'Poker Timer',
           debugShowCheckedModeBanner: false,
           themeMode: settings.darkMode ? ThemeMode.dark : ThemeMode.light,
-          theme: ThemeData(
-            colorScheme: ColorScheme.fromSeed(
-              seedColor: Colors.grey,
-              brightness: Brightness.light,
-            ),
-            useMaterial3: true,
-          ),
-          darkTheme: ThemeData(
-            colorScheme: ColorScheme.fromSeed(
-              seedColor: Colors.grey,
-              brightness: Brightness.dark,
-            ),
-            useMaterial3: true,
-          ),
-          home: _initialized ? const HomeScreen() : const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
-          ),
+          theme: lightTheme,
+          darkTheme: tableTheme,
+          builder: (_, child) => ScaledCanvas(child: child!),
+          home: _initialized
+              ? const HomeScreen()
+              : const TableSurface(child: SizedBox.expand()),
         );
       },
     );

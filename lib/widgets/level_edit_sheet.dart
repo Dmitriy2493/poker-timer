@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../models/blind_level.dart';
+import '../theme/felt_theme.dart';
+import 'big_switch.dart';
+import 'table_controls.dart';
 
 class LevelEditSheet extends StatefulWidget {
   final BlindLevel level;
@@ -49,118 +52,104 @@ class _LevelEditSheetState extends State<LevelEditSheet> {
   @override
   Widget build(BuildContext context) {
     return SingleChildScrollView(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom,
-        left: 20,
-        right: 20,
-        top: 16,
+      padding: EdgeInsets.fromLTRB(
+        40,
+        28,
+        40,
+        MediaQuery.of(context).viewInsets.bottom + 36,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Header
           Row(
             children: [
               TextButton(
                 onPressed: () => Navigator.pop(context),
-                child: const Text('Cancel', style: TextStyle(color: Colors.white54)),
+                child: const Text('Cancel'),
               ),
               Expanded(
                 child: Text(
                   _isBreak ? 'Edit Break' : 'Edit Blinds',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 17,
-                    fontWeight: FontWeight.w600,
+                  style: FeltType.display(44),
+                ),
+              ),
+              FilledButton(onPressed: _save, child: const Text('Save')),
+            ],
+          ),
+          const SizedBox(height: 32),
+          if (!_isBreak) ...[
+            Row(
+              children: [
+                _buildField('Small Blind', _sbCtrl),
+                const SizedBox(width: 24),
+                _buildField('Big Blind', _bbCtrl),
+                const SizedBox(width: 24),
+                _buildField('Ante', _anteCtrl),
+              ],
+            ),
+            const SizedBox(height: 28),
+          ],
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              _buildField('Time (min)', _durCtrl),
+              const SizedBox(width: 24),
+              Expanded(
+                flex: 2,
+                child: SizedBox(
+                  height: 88,
+                  child: Row(
+                    children: [
+                      const SizedBox(width: 12),
+                      const Icon(Icons.coffee, color: Felt.boneMuted),
+                      const SizedBox(width: 18),
+                      Expanded(child: Text('Break', style: FeltType.text(28))),
+                      BigSwitch(
+                        value: _isBreak,
+                        onChanged: (v) => setState(() => _isBreak = v),
+                      ),
+                    ],
                   ),
                 ),
               ),
-              TextButton(
-                onPressed: _save,
-                child: const Text('Save', style: TextStyle(fontWeight: FontWeight.w600)),
-              ),
             ],
           ),
-          const SizedBox(height: 16),
-
-          _buildField('Time (min)', _durCtrl),
-          const Divider(color: Colors.white12),
-
-          // Break toggle
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: Row(
-              children: [
-                const Expanded(
-                  child: Text('Break', style: TextStyle(color: Colors.white, fontSize: 16)),
-                ),
-                Switch(
-                  value: _isBreak,
-                  onChanged: (v) => setState(() => _isBreak = v),
-                ),
-              ],
-            ),
-          ),
-          const Divider(color: Colors.white12),
-
-          if (!_isBreak) ...[
-            _buildField('Small Blind', _sbCtrl),
-            const Divider(color: Colors.white12),
-            _buildField('Big Blind', _bbCtrl),
-            const Divider(color: Colors.white12),
-            _buildField('Ante', _anteCtrl),
-            const Divider(color: Colors.white12),
-          ],
-
           if (widget.onDelete != null) ...[
-            const SizedBox(height: 8),
-            SizedBox(
-              width: double.infinity,
-              child: TextButton(
-                onPressed: () {
-                  widget.onDelete!();
-                  Navigator.pop(context);
-                },
-                child: const Text('Delete Level', style: TextStyle(color: Colors.red)),
-              ),
+            const SizedBox(height: 24),
+            TextButton.icon(
+              style: TextButton.styleFrom(foregroundColor: Felt.danger, iconSize: 32),
+              onPressed: () {
+                widget.onDelete!();
+                Navigator.pop(context);
+              },
+              icon: const Icon(Icons.delete_outline),
+              label: const Text('Delete Level'),
             ),
           ],
-          const SizedBox(height: 16),
         ],
       ),
     );
   }
 
   Widget _buildField(String label, TextEditingController ctrl) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(
+    return Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Text(label, style: const TextStyle(color: Colors.white, fontSize: 16)),
-          ),
-          SizedBox(
-            width: 100,
-            child: TextField(
-              controller: ctrl,
-              keyboardType: TextInputType.number,
-              inputFormatters: [
-                FilteringTextInputFormatter.digitsOnly,
-                LengthLimitingTextInputFormatter(9),
-              ],
-              textAlign: TextAlign.right,
-              style: const TextStyle(color: Colors.white, fontSize: 16),
-              decoration: InputDecoration(
-                filled: true,
-                fillColor: Colors.white.withValues(alpha: 0.1),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
-                  borderSide: BorderSide.none,
-                ),
-              ),
-            ),
+          Text(label, style: FeltType.text(24, color: Felt.boneMuted)),
+          const SizedBox(height: 8),
+          TextField(
+            controller: ctrl,
+            keyboardType: TextInputType.number,
+            inputFormatters: [
+              FilteringTextInputFormatter.digitsOnly,
+              LengthLimitingTextInputFormatter(9),
+            ],
+            cursorColor: Felt.bone,
+            cursorWidth: 3,
+            style: FeltType.display(46),
+            decoration: wellDecoration(),
           ),
         ],
       ),

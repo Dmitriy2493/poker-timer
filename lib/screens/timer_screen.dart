@@ -1,4 +1,5 @@
 import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -7,7 +8,12 @@ import '../models/blind_level.dart';
 import '../models/tournament_state.dart';
 import '../providers/tournament_provider.dart';
 import '../providers/settings_provider.dart';
+import '../theme/felt_theme.dart';
 import '../utils/formatters.dart';
+import '../widgets/poker_chip.dart';
+import '../widgets/table_controls.dart';
+import '../widgets/table_surface.dart';
+import '../widgets/timer_chip.dart';
 
 class TimerScreen extends StatefulWidget {
   const TimerScreen({super.key});
@@ -21,11 +27,6 @@ class _TimerScreenState extends State<TimerScreen> {
   void initState() {
     super.initState();
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
-    SystemChrome.setPreferredOrientations([
-      DeviceOrientation.landscapeLeft,
-      DeviceOrientation.landscapeRight,
-      DeviceOrientation.portraitUp,
-    ]);
     final settings = context.read<SettingsProvider>();
     if (settings.keepAwake) WakelockPlus.enable();
   }
@@ -33,7 +34,6 @@ class _TimerScreenState extends State<TimerScreen> {
   @override
   void dispose() {
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-    SystemChrome.setPreferredOrientations(DeviceOrientation.values);
     WakelockPlus.disable();
     super.dispose();
   }
@@ -64,13 +64,6 @@ class _TimerScreenState extends State<TimerScreen> {
     Navigator.pop(context);
   }
 
-  String _levelTitle(TournamentProvider provider, BlindLevel level) {
-    if (level.isBreak) return 'Break';
-    final ante = level.ante > 0 ? ', ante ${formatChips(level.ante)}' : '';
-    return 'Level ${provider.state.currentLevelIndex + 1}, '
-        '${formatChips(level.smallBlind)}/${formatChips(level.bigBlind)}$ante';
-  }
-
   void _confirmNewGame(BuildContext context, TournamentProvider provider) {
     showDialog(
       context: context,
@@ -96,11 +89,6 @@ class _TimerScreenState extends State<TimerScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final size = MediaQuery.of(context).size;
-    final isLandscape = size.width > size.height;
-    final shortSide = min(size.width, size.height);
-    final scale = (shortSide / 360).clamp(1.0, 2.5);
-
     // The system back gesture must behave like the back button; otherwise the
     // timer keeps running behind the home screen.
     return PopScope(
@@ -109,346 +97,312 @@ class _TimerScreenState extends State<TimerScreen> {
         if (!didPop) _goBack(context.read<TournamentProvider>());
       },
       child: Scaffold(
-        backgroundColor: Colors.black,
-        body: Consumer<TournamentProvider>(
-          builder: (context, provider, _) {
-            final level = provider.currentLevel;
-            if (level == null) {
-              return Center(
-                child: Text(
-                  'No structure selected',
-                  style: TextStyle(color: Colors.white, fontSize: 16 * scale),
-                ),
+        body: TableSurface(
+          child: Consumer<TournamentProvider>(
+            builder: (context, provider, _) {
+              final level = provider.currentLevel;
+              if (level == null) {
+                return Center(
+                  child: Text('No structure selected', style: FeltType.text(32)),
+                );
+              }
+              return GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onHorizontalDragEnd: (details) {
+                  if (details.primaryVelocity! < -200) {
+                    provider.nextLevel();
+                  } else if (details.primaryVelocity! > 200) {
+                    provider.previousLevel();
+                  }
+                },
+                child: SafeArea(child: _buildTable(provider, level)),
               );
-            }
-
-            final isWarning = provider.isWarning;
-            if (isLandscape) {
-              return _buildLandscapeLayout(context, provider, level, isWarning, scale);
-            }
-            return _buildPortraitLayout(context, provider, level, isWarning, scale);
-          },
+            },
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildTimerDisplay(TournamentProvider provider, bool isWarning, double fontSize, double scale) {
-    return AnimatedDefaultTextStyle(
-      duration: const Duration(milliseconds: 200),
-      style: TextStyle(
-        color: isWarning ? Colors.red[400]! : Colors.white,
-        fontSize: fontSize * scale,
-        fontWeight: FontWeight.w200,
-        fontFeatures: const [FontFeature.tabularFigures()],
-      ),
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Text(provider.formattedTime),
-      ),
-    );
-  }
-
-  Widget _buildLandscapeLayout(
-    BuildContext context,
-    TournamentProvider provider,
-    BlindLevel level,
-    bool isWarning,
-    double scale,
-  ) {
-    return SafeArea(
-      child: Row(
-        children: [
-          Expanded(
-            flex: 3,
-            child: GestureDetector(
-              onHorizontalDragEnd: (details) {
-                if (details.primaryVelocity! < -200) {
-                  provider.nextLevel();
-                } else if (details.primaryVelocity! > 200) {
-                  provider.previousLevel();
-                }
-              },
-              child: Column(
-                children: [
-                  // Top bar with back button
-                  Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 8 * scale),
-                    child: Row(
+  Widget _buildTable(TournamentProvider provider, BlindLevel level) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final chip = min(constraints.maxHeight - 84, constraints.maxWidth * 0.55);
+        final row = SizedBox(
+          height: min(constraints.maxHeight, chip + 96),
+          child: Row(
+            children: [
+              const SizedBox(width: 40),
+              TimerChip(
+                size: chip,
+                levelIndex: provider.state.currentLevelIndex,
+                levelCount: provider.activeStructure!.levels.length,
+                level: level,
+                time: provider.formattedTime,
+                remainingSeconds: provider.state.remainingSeconds,
+                remaining: 1 - provider.levelProgress,
+                status: provider.state.status,
+                warning: provider.isWarning,
+              ),
+              const SizedBox(width: 48),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 46),
+                  child: RepaintBoundary(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        IconButton(
-                          iconSize: 22 * scale,
-                          icon: const Icon(Icons.arrow_back_ios, color: Colors.white54),
-                          onPressed: () => _goBack(provider),
+                        _Stakes(level: level, index: provider.state.currentLevelIndex),
+                        const Spacer(),
+                        _Upcoming(provider: provider),
+                        const Spacer(),
+                        _Controls(
+                          provider: provider,
+                          onNewGame: () => _confirmNewGame(context, provider),
                         ),
-                        Expanded(
-                          child: Text(
-                            _levelTitle(provider, level),
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: isWarning ? Colors.red[300] : Colors.white70,
-                              fontSize: 18 * scale,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ),
-                        SizedBox(width: 40 * scale),
                       ],
                     ),
                   ),
+                ),
+              ),
+              const SizedBox(width: 56),
+            ],
+          ),
+        );
+        // The round chip leaves the corner free for the way out, apart from
+        // the controls used during play.
+        return Stack(
+          children: [
+            Center(child: row),
+            Positioned(
+              left: 50,
+              bottom: 50,
+              child: TableButton(
+                icon: Icons.arrow_back,
+                tooltip: 'Back',
+                iconSize: 50,
+                onPressed: () => _goBack(provider),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
 
-                  // Timer
+/// What everyone has to post now.
+class _Stakes extends StatelessWidget {
+  final BlindLevel level;
+  final int index;
+
+  const _Stakes({required this.level, required this.index});
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedSwitcher(
+      duration: MediaQuery.of(context).disableAnimations
+          ? Duration.zero
+          : const Duration(milliseconds: 600),
+      // One after the other: two sets of figures on top of each other would
+      // be unreadable.
+      switchInCurve: const Interval(0.5, 1),
+      switchOutCurve: const Interval(0.5, 1),
+      child: Column(
+        key: ValueKey(index),
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            height: 60,
+            child: Row(
+              children: [
+                Text(
+                  level.isBreak ? 'No blinds' : 'Blinds',
+                  style: FeltType.text(36, color: Felt.boneMuted, weight: 600),
+                ),
+                const SizedBox(width: 20),
+                if (!level.isBreak && level.ante > 0)
                   Expanded(
-                    child: Center(
-                      child: _buildTimerDisplay(provider, isWarning, 120, scale),
-                    ),
-                  ),
-
-                  // Progress bar
-                  Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 40 * scale),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(4 * scale),
-                      child: LinearProgressIndicator(
-                        value: provider.levelProgress,
-                        minHeight: 6 * scale,
-                        backgroundColor: Colors.white10,
-                        valueColor: AlwaysStoppedAnimation<Color>(
-                          isWarning ? Colors.red[400]! : Colors.white38,
-                        ),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: Text(
+                        'Ante ${formatChips(level.ante)}',
+                        style: FeltType.display(56),
                       ),
                     ),
                   ),
-                  SizedBox(height: 12 * scale),
-
-                  _ControlsBar(provider: provider, scale: scale, onNewGame: () => _confirmNewGame(context, provider)),
-                  SizedBox(height: 8 * scale),
-                ],
-              ),
+              ],
             ),
           ),
-
-          // Next Levels panel
-          Container(
-            width: 200 * scale,
-            margin: EdgeInsets.symmetric(vertical: 12 * scale, horizontal: 8 * scale),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.06),
-              borderRadius: BorderRadius.circular(12 * scale),
+          SizedBox(
+            height: 164,
+            width: double.infinity,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                levelLabel(level),
+                maxLines: 1,
+                style: FeltType.display(180, weight: 680).copyWith(height: 0.95),
+              ),
             ),
-            child: _NextLevelsPanel(provider: provider, scale: scale),
           ),
         ],
       ),
     );
   }
-
-  Widget _buildPortraitLayout(
-    BuildContext context,
-    TournamentProvider provider,
-    BlindLevel level,
-    bool isWarning,
-    double scale,
-  ) {
-    return GestureDetector(
-      onHorizontalDragEnd: (details) {
-        if (details.primaryVelocity! < -200) {
-          provider.nextLevel();
-        } else if (details.primaryVelocity! > 200) {
-          provider.previousLevel();
-        }
-      },
-      child: SafeArea(
-        child: Column(
-          children: [
-            // Top bar with back button
-            Padding(
-              padding: EdgeInsets.symmetric(horizontal: 12 * scale, vertical: 4 * scale),
-              child: Row(
-                children: [
-                  IconButton(
-                    iconSize: 22 * scale,
-                    icon: const Icon(Icons.arrow_back_ios, color: Colors.white54),
-                    onPressed: () => _goBack(provider),
-                  ),
-                  const Spacer(),
-                ],
-              ),
-            ),
-
-            // Level + blinds
-            Text(
-              _levelTitle(provider, level),
-              style: TextStyle(
-                color: isWarning ? Colors.red[300] : Colors.white70,
-                fontSize: 18 * scale,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-
-            // Timer
-            Expanded(
-              flex: 3,
-              child: Center(
-                child: _buildTimerDisplay(provider, isWarning, 96, scale),
-              ),
-            ),
-
-            // Progress bar
-            Padding(
-              padding: EdgeInsets.symmetric(horizontal: 40 * scale),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(4 * scale),
-                child: LinearProgressIndicator(
-                  value: provider.levelProgress,
-                  minHeight: 6 * scale,
-                  backgroundColor: Colors.white10,
-                  valueColor: AlwaysStoppedAnimation<Color>(
-                    isWarning ? Colors.red[400]! : Colors.white38,
-                  ),
-                ),
-              ),
-            ),
-
-            SizedBox(height: 24 * scale),
-
-            // Next levels
-            Expanded(
-              flex: 2,
-              child: _NextLevelsPanel(provider: provider, scale: scale),
-            ),
-
-            _ControlsBar(provider: provider, scale: scale, onNewGame: () => _confirmNewGame(context, provider)),
-            SizedBox(height: 16 * scale),
-          ],
-        ),
-      ),
-    );
-  }
 }
 
-class _NextLevelsPanel extends StatelessWidget {
+/// The next level as a big row, the two after it as small ones.
+class _Upcoming extends StatelessWidget {
   final TournamentProvider provider;
-  final double scale;
 
-  const _NextLevelsPanel({required this.provider, required this.scale});
+  const _Upcoming({required this.provider});
+
+  static String _duration(int seconds) =>
+      seconds < 60 ? '$seconds s' : formatDuration((seconds / 60).ceil());
 
   @override
   Widget build(BuildContext context) {
-    final levels = provider.activeStructure?.levels ?? [];
-    final currentIdx = provider.state.currentLevelIndex;
-    final upcoming = <MapEntry<int, BlindLevel>>[];
-    for (int i = currentIdx + 1; i < levels.length && upcoming.length < 3; i++) {
-      upcoming.add(MapEntry(i, levels[i]));
-    }
+    final state = provider.state;
+    final levels = provider.activeStructure!.levels;
+    final first = state.currentLevelIndex + 1;
+    final finished = state.status == TimerStatus.stopped && state.remainingSeconds == 0;
+    final toBreak = provider.secondsToNextBreak;
+    // Right before a break the next chip already says it.
+    final showBreak = toBreak != null && !levels[first].isBreak;
 
-    if (upcoming.isEmpty) {
-      return Center(
-        child: Text('Final Level', style: TextStyle(color: Colors.white38, fontSize: 14 * scale)),
+    if (first >= levels.length) {
+      return Text(
+        finished ? 'Tournament over' : 'Final Level',
+        style: FeltType.display(64),
       );
     }
 
-    return ListView(
-      padding: EdgeInsets.zero,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: EdgeInsets.all(12 * scale),
-          child: Text(
-            'Next Levels',
-            style: TextStyle(color: Colors.white, fontSize: 16 * scale, fontWeight: FontWeight.w600),
-          ),
+        Row(
+          children: [
+            Text('Next', style: FeltType.text(36, color: Felt.boneMuted, weight: 600)),
+            const SizedBox(width: 20),
+            Expanded(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerRight,
+                child: Text(
+                  showBreak
+                      ? 'Break in ${_duration(toBreak)}'
+                      : '${_duration(provider.remainingTournamentSeconds)} to play',
+                  style: FeltType.text(30, color: Felt.boneMuted),
+                ),
+              ),
+            ),
+          ],
         ),
-        ...upcoming.map((entry) {
-          final idx = entry.key;
-          final level = entry.value;
-          return Padding(
-            padding: EdgeInsets.symmetric(horizontal: 12 * scale, vertical: 8 * scale),
-            child: Row(
-              children: [
-                Icon(Icons.arrow_forward, color: Colors.white24, size: 14 * scale),
-                SizedBox(width: 8 * scale),
+        const SizedBox(height: 10),
+        _row(first, levels[first], chip: 96, label: 70, details: 30),
+        if (first + 1 < levels.length) ...[
+          const SizedBox(height: 18),
+          Row(
+            children: [
+              for (var i = first + 1; i < first + 3; i++) ...[
+                if (i > first + 1) const SizedBox(width: 16),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        level.isBreak ? 'Break' : 'Level ${idx + 1}',
-                        style: TextStyle(color: Colors.white70, fontSize: 14 * scale, fontWeight: FontWeight.w500),
-                      ),
-                      Text(
-                        level.isBreak
-                            ? '${level.durationMinutes}m'
-                            : '${formatChips(level.smallBlind)}/${formatChips(level.bigBlind)}, ${level.durationMinutes}m',
-                        style: TextStyle(color: Colors.white38, fontSize: 13 * scale),
-                      ),
-                    ],
-                  ),
+                  child: i < levels.length
+                      ? _row(i, levels[i], chip: 60, label: 38)
+                      : const SizedBox.shrink(),
                 ),
               ],
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _row(
+    int index,
+    BlindLevel level, {
+    required double chip,
+    required double label,
+    double? details,
+  }) {
+    return Row(
+      children: [
+        LevelChip(index: index, level: level, size: chip),
+        SizedBox(width: chip * 0.2),
+        Expanded(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(levelLabel(level), maxLines: 1, style: FeltType.display(label)),
+          ),
+        ),
+        if (details != null) ...[
+          const SizedBox(width: 12),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 170),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                levelDetails(level).replaceFirst(' · ', '\n'),
+                textAlign: TextAlign.right,
+                style: FeltType.text(details, color: Felt.boneMuted),
+              ),
             ),
-          );
-        }),
+          ),
+        ],
       ],
     );
   }
 }
 
-class _ControlsBar extends StatelessWidget {
+class _Controls extends StatelessWidget {
   final TournamentProvider provider;
-  final double scale;
   final VoidCallback onNewGame;
 
-  const _ControlsBar({
-    required this.provider,
-    required this.scale,
-    required this.onNewGame,
-  });
+  const _Controls({required this.provider, required this.onNewGame});
 
   @override
   Widget build(BuildContext context) {
-    final isRunning = provider.state.status == TimerStatus.running;
-
+    final running = provider.state.status == TimerStatus.running;
     return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        // Previous level (skip backward)
-        IconButton(
-          iconSize: 28 * scale,
-          icon: const Icon(Icons.skip_previous, color: Colors.white54),
+        TableButton(
+          icon: Icons.skip_previous,
+          tooltip: 'Previous Level',
+          size: 90,
+          iconSize: 64,
           onPressed: provider.state.currentLevelIndex > 0 ? provider.previousLevel : null,
         ),
-        SizedBox(width: 8 * scale),
-
-        // Play / Pause
-        IconButton(
-          iconSize: 36 * scale,
-          icon: Icon(
-            isRunning ? Icons.pause : Icons.play_arrow,
-            color: isRunning || provider.state.remainingSeconds > 0
-                ? Colors.white
-                : Colors.white24,
-          ),
-          onPressed: isRunning
+        // Filled only while it is needed to get the clock going.
+        TableButton(
+          icon: running ? Icons.pause : Icons.play_arrow,
+          tooltip: running ? 'Pause' : 'Play',
+          size: 128,
+          iconSize: 84,
+          primary: !running,
+          onPressed: running
               ? provider.pause
               : provider.state.remainingSeconds > 0
                   ? provider.start
                   : null,
         ),
-        SizedBox(width: 8 * scale),
-
-        // Next level (skip forward)
-        IconButton(
-          iconSize: 28 * scale,
-          icon: const Icon(Icons.skip_next, color: Colors.white54),
+        TableButton(
+          icon: Icons.skip_next,
+          tooltip: 'Next Level',
+          size: 90,
+          iconSize: 64,
           onPressed: !provider.isLastLevel ? provider.nextLevel : null,
         ),
-        SizedBox(width: 16 * scale),
-
-        // Reset / New game
-        IconButton(
-          iconSize: 24 * scale,
-          icon: const Icon(Icons.refresh, color: Colors.white38),
+        TableButton(
+          icon: Icons.refresh,
           tooltip: 'New Game',
+          size: 78,
+          iconSize: 54,
           onPressed: onNewGame,
         ),
       ],
