@@ -1,5 +1,6 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import '../models/blind_level.dart';
 import '../models/structure.dart';
 import '../models/tournament_state.dart';
@@ -10,14 +11,30 @@ class TournamentProvider extends ChangeNotifier {
   final AudioService _audioService;
   final StorageService _storageService;
 
-  TournamentProvider(this._audioService, this._storageService);
+  /// Wall clock, injectable for tests.
+  final DateTime Function() _now;
+
+  TournamentProvider(
+    this._audioService,
+    this._storageService, {
+    DateTime Function()? now,
+  }) : _now = now ?? DateTime.now;
+
+  /// Shorter than a second so the display never skips a value.
+  static const _tickInterval = Duration(milliseconds: 200);
 
   List<Structure> _structures = [];
   Structure? _activeStructure;
   TournamentState _state = const TournamentState();
   Timer? _timer;
+
+  /// When the current level ends. The remaining time is derived from this
+  /// rather than from counting ticks, because ticks stop while the app is
+  /// suspended.
+  DateTime _levelEndsAt = DateTime.fromMillisecondsSinceEpoch(0);
   int _warningSeconds = 60;
   bool _warningFired = false;
+  bool _vibrationEnabled = true;
 
   List<Structure> get structures => _structures;
   Structure? get activeStructure => _activeStructure;
@@ -43,6 +60,22 @@ class TournamentProvider extends ChangeNotifier {
     return _state.currentLevelIndex >= _activeStructure!.levels.length - 1;
   }
 
+  bool get isWarning =>
+      _state.status == TimerStatus.running &&
+      _state.remainingSeconds <= _warningSeconds;
+
+  /// The structure to offer on the start screen: the one used last, or the
+  /// newest saved one if that is gone.
+  Structure? get lastStructure {
+    final usable = _structures.where((s) => s.levels.isNotEmpty).toList();
+    if (usable.isEmpty) return null;
+    final lastId = _storageService.lastStructureId;
+    for (final s in usable) {
+      if (s.id == lastId) return s;
+    }
+    return usable.reduce((a, b) => b.createdAt.isAfter(a.createdAt) ? b : a);
+  }
+
   String get formattedTime {
     final s = _state.remainingSeconds;
     final m = s ~/ 60;
@@ -60,36 +93,33 @@ class TournamentProvider extends ChangeNotifier {
   Future<void> init(int warningSeconds) async {
     _warningSeconds = warningSeconds;
     _structures = await _storageService.loadStructures();
-    if (_structures.isEmpty) {
-      final defaultStructure = Structure.defaultStructure();
-      await _storageService.saveStructure(defaultStructure);
-      _structures = [defaultStructure];
-    }
-    if (_structures.isNotEmpty) {
-      _activeStructure = _structures.first;
-      _resetToCurrentLevel();
-    }
     notifyListeners();
   }
 
   void selectStructure(Structure structure) {
-    stop();
     _activeStructure = structure;
-    _state = const TournamentState();
-    _resetToCurrentLevel();
-    notifyListeners();
+    unawaited(_storageService.saveLastStructureId(structure.id));
+    stop();
+  }
+
+  /// Returns to the start screen. The structure stays saved.
+  void deselectStructure() {
+    _activeStructure = null;
+    stop();
   }
 
   void start() {
-    if (_activeStructure == null) return;
+    if (currentLevel == null) return;
     if (_state.status == TimerStatus.running) return;
+    if (_state.remainingSeconds <= 0) return; // tournament is over
 
     _state = _state.copyWith(status: TimerStatus.running);
-    _timer = Timer.periodic(const Duration(seconds: 1), _onTick);
+    _runTimer();
     notifyListeners();
   }
 
   void pause() {
+    if (_state.status != TimerStatus.running) return;
     _timer?.cancel();
     _state = _state.copyWith(status: TimerStatus.paused);
     notifyListeners();
@@ -98,81 +128,82 @@ class TournamentProvider extends ChangeNotifier {
   void stop() {
     _timer?.cancel();
     _state = const TournamentState();
-    if (_activeStructure != null && _activeStructure!.levels.isNotEmpty) {
-      _resetToCurrentLevel();
-    }
+    _resetToCurrentLevel();
     notifyListeners();
   }
 
   void nextLevel() {
     if (isLastLevel) return;
-    final wasRunning = _state.status == TimerStatus.running;
-    _timer?.cancel();
-    _state = _state.copyWith(
-      currentLevelIndex: _state.currentLevelIndex + 1,
-      status: wasRunning ? TimerStatus.running : TimerStatus.paused,
-    );
-    _resetToCurrentLevel(keepStatus: true);
-    if (wasRunning) {
-      _timer = Timer.periodic(const Duration(seconds: 1), _onTick);
-    }
-    notifyListeners();
+    _goToLevel(_state.currentLevelIndex + 1);
   }
 
   void previousLevel() {
     if (_state.currentLevelIndex == 0) return;
+    _goToLevel(_state.currentLevelIndex - 1);
+  }
+
+  void _goToLevel(int index) {
     final wasRunning = _state.status == TimerStatus.running;
     _timer?.cancel();
     _state = _state.copyWith(
-      currentLevelIndex: _state.currentLevelIndex - 1,
+      currentLevelIndex: index,
+      status: wasRunning ? TimerStatus.running : TimerStatus.paused,
     );
     _resetToCurrentLevel(keepStatus: true);
-    if (wasRunning) {
-      _timer = Timer.periodic(const Duration(seconds: 1), _onTick);
-    }
+    if (wasRunning) _runTimer();
     notifyListeners();
   }
 
-  void _onTick(Timer timer) {
-    if (_state.remainingSeconds <= 0) {
-      _levelComplete();
-      return;
+  void _runTimer() {
+    _timer?.cancel();
+    _levelEndsAt = _now().add(Duration(seconds: _state.remainingSeconds));
+    _timer = Timer.periodic(_tickInterval, (_) => _onTick());
+  }
+
+  void _onTick() {
+    final now = _now();
+
+    // A loop, because several levels may have ended while the app was suspended.
+    var levelChanged = false;
+    while (!now.isBefore(_levelEndsAt)) {
+      if (isLastLevel) {
+        _timer?.cancel();
+        _state = _state.copyWith(status: TimerStatus.stopped, remainingSeconds: 0);
+        _alertLevelEnd();
+        notifyListeners();
+        return;
+      }
+      _state = _state.copyWith(currentLevelIndex: _state.currentLevelIndex + 1);
+      _resetToCurrentLevel(keepStatus: true);
+      _levelEndsAt = _levelEndsAt.add(Duration(seconds: _state.remainingSeconds));
+      levelChanged = true;
     }
 
-    final newRemaining = _state.remainingSeconds - 1;
-    _state = _state.copyWith(remainingSeconds: newRemaining);
+    final remaining =
+        (_levelEndsAt.difference(now).inMilliseconds / 1000).ceil();
+    if (!levelChanged && remaining == _state.remainingSeconds) return;
+    _state = _state.copyWith(remainingSeconds: remaining);
 
-    // Warning alert
-    if (!_warningFired && newRemaining == _warningSeconds) {
-      _warningFired = true;
+    // Levels no longer than the warning time get no separate warning.
+    final warningDue = !_warningFired &&
+        remaining <= _warningSeconds &&
+        currentLevel!.durationMinutes * 60 > _warningSeconds;
+    if (warningDue) _warningFired = true;
+
+    if (levelChanged) {
+      _alertLevelEnd();
+    } else if (remaining <= 3) {
+      _audioService.playCountdown();
+    } else if (warningDue) {
       _audioService.playWarning();
     }
 
-    // Countdown beep at 3, 2, 1 seconds before level ends
-    if (newRemaining > 0 && newRemaining <= 3) {
-      _audioService.playCountdown();
-    }
-
     notifyListeners();
   }
 
-  void _levelComplete() {
-    _timer?.cancel();
+  void _alertLevelEnd() {
     _audioService.playLevelEnd();
-
-    if (isLastLevel) {
-      _state = _state.copyWith(status: TimerStatus.stopped, remainingSeconds: 0);
-      notifyListeners();
-      return;
-    }
-
-    _state = _state.copyWith(
-      currentLevelIndex: _state.currentLevelIndex + 1,
-      status: TimerStatus.running,
-    );
-    _resetToCurrentLevel(keepStatus: true);
-    _timer = Timer.periodic(const Duration(seconds: 1), _onTick);
-    notifyListeners();
+    if (_vibrationEnabled) unawaited(HapticFeedback.vibrate());
   }
 
   void _resetToCurrentLevel({bool keepStatus = false}) {
@@ -198,7 +229,7 @@ class TournamentProvider extends ChangeNotifier {
     _structures = await _storageService.loadStructures();
     if (_activeStructure?.id == structure.id) {
       _activeStructure = structure;
-      _resetToCurrentLevel();
+      stop();
     }
     notifyListeners();
   }
@@ -207,9 +238,8 @@ class TournamentProvider extends ChangeNotifier {
     await _storageService.deleteStructure(id);
     _structures = await _storageService.loadStructures();
     if (_activeStructure?.id == id) {
-      _activeStructure = _structures.isNotEmpty ? _structures.first : null;
-      _state = const TournamentState();
-      if (_activeStructure != null) _resetToCurrentLevel();
+      _activeStructure = null;
+      stop();
     }
     notifyListeners();
   }
@@ -222,9 +252,14 @@ class TournamentProvider extends ChangeNotifier {
     _audioService.soundEnabled = enabled;
   }
 
+  void setVibrationEnabled(bool enabled) {
+    _vibrationEnabled = enabled;
+  }
+
   @override
   void dispose() {
     _timer?.cancel();
+    _audioService.dispose();
     super.dispose();
   }
 }

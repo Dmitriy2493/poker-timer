@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../models/blind_level.dart';
 import '../models/structure.dart';
 import '../providers/tournament_provider.dart';
 import '../utils/formatters.dart';
+import '../widgets/level_edit_sheet.dart';
 
 class EditorScreen extends StatefulWidget {
   final Structure structure;
@@ -17,14 +17,20 @@ class EditorScreen extends StatefulWidget {
 }
 
 class _EditorScreenState extends State<EditorScreen> {
-  late String _name;
+  late final TextEditingController _nameCtrl;
   late List<BlindLevel> _levels;
 
   @override
   void initState() {
     super.initState();
-    _name = widget.structure.name;
+    _nameCtrl = TextEditingController(text: widget.structure.name);
     _levels = widget.structure.levels.map((l) => l.copyWith()).toList();
+  }
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    super.dispose();
   }
 
   @override
@@ -64,7 +70,7 @@ class _EditorScreenState extends State<EditorScreen> {
                 Expanded(
                   flex: 2,
                   child: TextField(
-                    controller: TextEditingController(text: _name),
+                    controller: _nameCtrl,
                     style: const TextStyle(color: Colors.white, fontSize: 16),
                     textAlign: TextAlign.right,
                     decoration: InputDecoration(
@@ -76,7 +82,6 @@ class _EditorScreenState extends State<EditorScreen> {
                         borderSide: BorderSide.none,
                       ),
                     ),
-                    onChanged: (v) => _name = v,
                   ),
                 ),
               ],
@@ -126,7 +131,7 @@ class _EditorScreenState extends State<EditorScreen> {
                     itemBuilder: (context, index) {
                       final level = _levels[index];
                       return InkWell(
-                        key: ValueKey('$index-${level.smallBlind}-${level.durationMinutes}'),
+                        key: ObjectKey(level),
                         onTap: () => _editLevel(index),
                         child: Column(
                           children: [
@@ -211,14 +216,7 @@ class _EditorScreenState extends State<EditorScreen> {
   }
 
   void _addLevel() {
-    final last = _levels.lastWhere((l) => !l.isBreak,
-        orElse: () => BlindLevel(smallBlind: 25, bigBlind: 50, durationMinutes: 20));
-    final newLevel = BlindLevel(
-      smallBlind: (last.smallBlind * 1.5).round(),
-      bigBlind: (last.bigBlind * 1.5).round(),
-      ante: (last.ante * 1.5).round(),
-      durationMinutes: last.durationMinutes,
-    );
+    final newLevel = BlindLevel.following(_levels);
     setState(() => _levels.add(newLevel));
     _editLevel(_levels.length - 1);
   }
@@ -237,7 +235,7 @@ class _EditorScreenState extends State<EditorScreen> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
-      builder: (_) => _LevelEditSheet(
+      builder: (_) => LevelEditSheet(
         level: _levels[index],
         onSave: (updated) {
           setState(() => _levels[index] = updated);
@@ -247,7 +245,8 @@ class _EditorScreenState extends State<EditorScreen> {
   }
 
   void _save() {
-    if (_name.trim().isEmpty) {
+    final name = _nameCtrl.text.trim();
+    if (name.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please enter a name')),
       );
@@ -262,7 +261,7 @@ class _EditorScreenState extends State<EditorScreen> {
 
     final updated = Structure(
       id: widget.structure.id,
-      name: _name.trim(),
+      name: name,
       levels: _levels,
       createdAt: widget.structure.createdAt,
     );
@@ -270,164 +269,10 @@ class _EditorScreenState extends State<EditorScreen> {
     final provider = context.read<TournamentProvider>();
     if (widget.isNew) {
       provider.addStructure(updated);
+      provider.selectStructure(updated);
     } else {
       provider.updateStructure(updated);
     }
-    Navigator.pop(context);
-  }
-}
-
-class _LevelEditSheet extends StatefulWidget {
-  final BlindLevel level;
-  final ValueChanged<BlindLevel> onSave;
-
-  const _LevelEditSheet({required this.level, required this.onSave});
-
-  @override
-  State<_LevelEditSheet> createState() => _LevelEditSheetState();
-}
-
-class _LevelEditSheetState extends State<_LevelEditSheet> {
-  late TextEditingController _sbCtrl;
-  late TextEditingController _bbCtrl;
-  late TextEditingController _anteCtrl;
-  late TextEditingController _durCtrl;
-  late bool _isBreak;
-
-  @override
-  void initState() {
-    super.initState();
-    _isBreak = widget.level.isBreak;
-    _sbCtrl = TextEditingController(text: widget.level.smallBlind.toString());
-    _bbCtrl = TextEditingController(text: widget.level.bigBlind.toString());
-    _anteCtrl = TextEditingController(text: widget.level.ante.toString());
-    _durCtrl = TextEditingController(text: widget.level.durationMinutes.toString());
-  }
-
-  @override
-  void dispose() {
-    _sbCtrl.dispose();
-    _bbCtrl.dispose();
-    _anteCtrl.dispose();
-    _durCtrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom,
-        left: 20,
-        right: 20,
-        top: 16,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // Header
-          Row(
-            children: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Cancel', style: TextStyle(color: Colors.white54)),
-              ),
-              Expanded(
-                child: Text(
-                  _isBreak ? 'Edit Break' : 'Edit Blinds',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 17,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-              TextButton(
-                onPressed: _save,
-                child: const Text('Save', style: TextStyle(fontWeight: FontWeight.w600)),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-
-          _buildField('Time', _durCtrl),
-          const Divider(color: Colors.white12),
-
-          // Break toggle
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: Row(
-              children: [
-                const Expanded(
-                  child: Text('Break', style: TextStyle(color: Colors.white, fontSize: 16)),
-                ),
-                Switch(
-                  value: _isBreak,
-                  onChanged: (v) => setState(() => _isBreak = v),
-                ),
-              ],
-            ),
-          ),
-          const Divider(color: Colors.white12),
-
-          if (!_isBreak) ...[
-            _buildField('Small Blind', _sbCtrl),
-            const Divider(color: Colors.white12),
-            _buildField('Big Blind', _bbCtrl),
-            const Divider(color: Colors.white12),
-            _buildField('Ante', _anteCtrl),
-            const Divider(color: Colors.white12),
-          ],
-
-          const SizedBox(height: 16),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildField(String label, TextEditingController ctrl) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(label, style: const TextStyle(color: Colors.white, fontSize: 16)),
-          ),
-          SizedBox(
-            width: 100,
-            child: TextField(
-              controller: ctrl,
-              keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              textAlign: TextAlign.right,
-              style: const TextStyle(color: Colors.white, fontSize: 16),
-              decoration: InputDecoration(
-                filled: true,
-                fillColor: Colors.white.withValues(alpha: 0.1),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
-                  borderSide: BorderSide.none,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _save() {
-    final updated = BlindLevel(
-      smallBlind: int.tryParse(_sbCtrl.text) ?? 0,
-      bigBlind: int.tryParse(_bbCtrl.text) ?? 0,
-      ante: int.tryParse(_anteCtrl.text) ?? 0,
-      durationMinutes: int.tryParse(_durCtrl.text) ?? 20,
-      isBreak: _isBreak,
-      label: _isBreak ? 'Break' : null,
-    );
-    widget.onSave(updated);
     Navigator.pop(context);
   }
 }

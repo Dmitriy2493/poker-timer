@@ -4,6 +4,7 @@ import '../providers/tournament_provider.dart';
 import '../models/structure.dart';
 import '../models/blind_level.dart';
 import '../utils/formatters.dart';
+import '../widgets/level_edit_sheet.dart';
 import 'timer_screen.dart';
 import 'editor_screen.dart';
 import 'settings_screen.dart';
@@ -31,6 +32,7 @@ class HomeScreen extends StatelessWidget {
   }
 
   Widget _buildStartScreen(BuildContext context, TournamentProvider provider) {
+    final last = provider.lastStructure;
     return Scaffold(
       backgroundColor: Colors.black,
       appBar: AppBar(
@@ -52,33 +54,54 @@ class HomeScreen extends StatelessWidget {
         ],
       ),
       body: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Image.asset(
-              'assets/images/poker_cards.png',
-              width: 160,
-              height: 130,
-              fit: BoxFit.contain,
-            ),
-            const SizedBox(height: 32),
-            SizedBox(
-              width: 280,
-              child: FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: Colors.white,
-                  foregroundColor: Colors.black,
-                  padding: const EdgeInsets.symmetric(vertical: 18),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-                onPressed: () => _showTournamentOptions(context, provider),
-                child: const Text(
-                  'Start New Tournament',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Image.asset(
+                'assets/images/poker_cards.png',
+                width: 160,
+                height: 130,
+                fit: BoxFit.contain,
+              ),
+              const SizedBox(height: 32),
+              SizedBox(
+                width: 280,
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    foregroundColor: Colors.black,
+                    padding: const EdgeInsets.symmetric(vertical: 18),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                  onPressed: () => _showTournamentOptions(context, provider),
+                  child: const Text(
+                    'Start New Tournament',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+                  ),
                 ),
               ),
-            ),
-          ],
+              if (last != null) ...[
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: 280,
+                  child: TextButton(
+                    style: TextButton.styleFrom(
+                      foregroundColor: Colors.white70,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                    ),
+                    onPressed: () => provider.selectStructure(last),
+                    child: Text(
+                      'Continue: ${last.name}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 16),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
         ),
       ),
     );
@@ -106,7 +129,7 @@ class HomeScreen extends StatelessWidget {
             ListTile(
               leading: const Icon(Icons.casino, color: Colors.white54),
               title: const Text('Standard Tournament', style: TextStyle(color: Colors.white)),
-              subtitle: const Text('17-level predefined structure', style: TextStyle(color: Colors.white38)),
+              subtitle: const Text('21-level predefined structure', style: TextStyle(color: Colors.white38)),
               trailing: const Icon(Icons.chevron_right, color: Colors.white24),
               onTap: () {
                 Navigator.pop(ctx);
@@ -144,15 +167,7 @@ class HomeScreen extends StatelessWidget {
         surfaceTintColor: Colors.transparent,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_ios, color: Colors.white70),
-          onPressed: () {
-            // Go back to start screen by deselecting
-            provider.selectStructure(Structure(
-              id: '__none__',
-              name: '',
-              levels: [],
-              createdAt: DateTime.now(),
-            ));
-          },
+          onPressed: provider.deselectStructure,
         ),
         title: Text(
           structure.name,
@@ -263,7 +278,7 @@ class HomeScreen extends StatelessWidget {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
-      builder: (_) => _QuickEditSheet(
+      builder: (_) => LevelEditSheet(
         level: structure.levels[index],
         onSave: (updated) {
           final newLevels = List.of(structure.levels);
@@ -293,16 +308,7 @@ class HomeScreen extends StatelessWidget {
 
   void _addLevel(BuildContext context, TournamentProvider provider, Structure structure) {
     final levels = structure.levels;
-    final last = levels.isNotEmpty
-        ? levels.lastWhere((l) => !l.isBreak,
-            orElse: () => BlindLevel(smallBlind: 25, bigBlind: 50, durationMinutes: 20))
-        : BlindLevel(smallBlind: 25, bigBlind: 50, durationMinutes: 20);
-    final newLevel = BlindLevel(
-      smallBlind: (last.smallBlind * 1.5).round(),
-      bigBlind: (last.bigBlind * 1.5).round(),
-      ante: (last.ante * 1.5).round(),
-      durationMinutes: last.durationMinutes,
-    );
+    final newLevel = BlindLevel.following(levels);
     final newLevels = List.of(levels)..add(newLevel);
     final newStructure = Structure(
       id: structure.id,
@@ -355,161 +361,10 @@ class HomeScreen extends StatelessWidget {
       createdAt: DateTime.now(),
       levels: [],
     );
-    provider.addStructure(newStructure);
-    // Open editor for custom so they can add levels
+    // Nothing is stored until the user saves, so cancelling leaves no empty entry
     Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => EditorScreen(structure: newStructure, isNew: false)),
+      MaterialPageRoute(builder: (_) => EditorScreen(structure: newStructure, isNew: true)),
     );
-  }
-}
-
-class _QuickEditSheet extends StatefulWidget {
-  final BlindLevel level;
-  final ValueChanged<BlindLevel> onSave;
-  final VoidCallback onDelete;
-
-  const _QuickEditSheet({
-    required this.level,
-    required this.onSave,
-    required this.onDelete,
-  });
-
-  @override
-  State<_QuickEditSheet> createState() => _QuickEditSheetState();
-}
-
-class _QuickEditSheetState extends State<_QuickEditSheet> {
-  late TextEditingController _sbCtrl;
-  late TextEditingController _bbCtrl;
-  late TextEditingController _durCtrl;
-  late bool _isBreak;
-
-  @override
-  void initState() {
-    super.initState();
-    _isBreak = widget.level.isBreak;
-    _sbCtrl = TextEditingController(text: widget.level.smallBlind.toString());
-    _bbCtrl = TextEditingController(text: widget.level.bigBlind.toString());
-    _durCtrl = TextEditingController(text: widget.level.durationMinutes.toString());
-  }
-
-  @override
-  void dispose() {
-    _sbCtrl.dispose();
-    _bbCtrl.dispose();
-    _durCtrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom,
-        left: 20,
-        right: 20,
-        top: 16,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            children: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Cancel', style: TextStyle(color: Colors.white54)),
-              ),
-              const Expanded(
-                child: Text(
-                  'Edit Blinds',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w600),
-                ),
-              ),
-              TextButton(
-                onPressed: _save,
-                child: const Text('Save', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          _buildField('Time', _durCtrl),
-          const Divider(color: Colors.white12),
-          Row(
-            children: [
-              const Expanded(child: Text('Break', style: TextStyle(color: Colors.white, fontSize: 16))),
-              Switch(
-                value: _isBreak,
-                activeTrackColor: Colors.white54,
-                activeThumbColor: Colors.white,
-                onChanged: (v) => setState(() => _isBreak = v),
-              ),
-            ],
-          ),
-          const Divider(color: Colors.white12),
-          if (!_isBreak) ...[
-            _buildField('Small Blind', _sbCtrl),
-            const Divider(color: Colors.white12),
-            _buildField('Big Blind', _bbCtrl),
-            const Divider(color: Colors.white12),
-          ],
-          const SizedBox(height: 8),
-          SizedBox(
-            width: double.infinity,
-            child: TextButton(
-              onPressed: () {
-                widget.onDelete();
-                Navigator.pop(context);
-              },
-              child: const Text('Delete Level', style: TextStyle(color: Colors.red)),
-            ),
-          ),
-          const SizedBox(height: 16),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildField(String label, TextEditingController ctrl) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(
-        children: [
-          Expanded(child: Text(label, style: const TextStyle(color: Colors.white, fontSize: 16))),
-          SizedBox(
-            width: 100,
-            child: TextField(
-              controller: ctrl,
-              keyboardType: TextInputType.number,
-              textAlign: TextAlign.right,
-              style: const TextStyle(color: Colors.white, fontSize: 16),
-              decoration: InputDecoration(
-                filled: true,
-                fillColor: Colors.white.withValues(alpha: 0.1),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
-                  borderSide: BorderSide.none,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _save() {
-    final updated = BlindLevel(
-      smallBlind: int.tryParse(_sbCtrl.text) ?? 0,
-      bigBlind: int.tryParse(_bbCtrl.text) ?? 0,
-      ante: widget.level.ante,
-      durationMinutes: int.tryParse(_durCtrl.text) ?? 20,
-      isBreak: _isBreak,
-      label: _isBreak ? 'Break' : null,
-    );
-    widget.onSave(updated);
-    Navigator.pop(context);
   }
 }

@@ -38,9 +38,37 @@ class _TimerScreenState extends State<TimerScreen> {
     super.dispose();
   }
 
-  void _goBack(TournamentProvider provider) {
+  Future<void> _goBack(TournamentProvider provider) async {
+    final inProgress = provider.state.status != TimerStatus.stopped;
+    if (inProgress) {
+      final leave = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Leave Tournament'),
+          content: const Text('The timer will stop and reset to Level 1.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Leave'),
+            ),
+          ],
+        ),
+      );
+      if (leave != true || !mounted) return;
+    }
     provider.stop();
     Navigator.pop(context);
+  }
+
+  String _levelTitle(TournamentProvider provider, BlindLevel level) {
+    if (level.isBreak) return 'Break';
+    final ante = level.ante > 0 ? ', ante ${formatChips(level.ante)}' : '';
+    return 'Level ${provider.state.currentLevelIndex + 1}, '
+        '${formatChips(level.smallBlind)}/${formatChips(level.bigBlind)}$ante';
   }
 
   void _confirmNewGame(BuildContext context, TournamentProvider provider) {
@@ -73,28 +101,34 @@ class _TimerScreenState extends State<TimerScreen> {
     final shortSide = min(size.width, size.height);
     final scale = (shortSide / 360).clamp(1.0, 2.5);
 
-    return Scaffold(
-      backgroundColor: Colors.black,
-      body: Consumer<TournamentProvider>(
-        builder: (context, provider, _) {
-          final level = provider.currentLevel;
-          if (level == null) {
-            return Center(
-              child: Text(
-                'No structure selected',
-                style: TextStyle(color: Colors.white, fontSize: 16 * scale),
-              ),
-            );
-          }
+    // The system back gesture must behave like the back button; otherwise the
+    // timer keeps running behind the home screen.
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _goBack(context.read<TournamentProvider>());
+      },
+      child: Scaffold(
+        backgroundColor: Colors.black,
+        body: Consumer<TournamentProvider>(
+          builder: (context, provider, _) {
+            final level = provider.currentLevel;
+            if (level == null) {
+              return Center(
+                child: Text(
+                  'No structure selected',
+                  style: TextStyle(color: Colors.white, fontSize: 16 * scale),
+                ),
+              );
+            }
 
-          final remaining = provider.state.remainingSeconds;
-          final isRunning = provider.state.status == TimerStatus.running;
-          final isWarning = remaining <= 60 && isRunning;
-          if (isLandscape) {
-            return _buildLandscapeLayout(context, provider, level, isWarning, scale);
-          }
-          return _buildPortraitLayout(context, provider, level, isWarning, scale);
-        },
+            final isWarning = provider.isWarning;
+            if (isLandscape) {
+              return _buildLandscapeLayout(context, provider, level, isWarning, scale);
+            }
+            return _buildPortraitLayout(context, provider, level, isWarning, scale);
+          },
+        ),
       ),
     );
   }
@@ -108,7 +142,10 @@ class _TimerScreenState extends State<TimerScreen> {
         fontWeight: FontWeight.w200,
         fontFeatures: const [FontFeature.tabularFigures()],
       ),
-      child: Text(provider.formattedTime),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(provider.formattedTime),
+      ),
     );
   }
 
@@ -146,9 +183,7 @@ class _TimerScreenState extends State<TimerScreen> {
                         ),
                         Expanded(
                           child: Text(
-                            level.isBreak
-                                ? 'Break'
-                                : 'Level ${provider.state.currentLevelIndex + 1}, ${formatChips(level.smallBlind)}/${formatChips(level.bigBlind)}',
+                            _levelTitle(provider, level),
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               color: isWarning ? Colors.red[300] : Colors.white70,
@@ -243,9 +278,7 @@ class _TimerScreenState extends State<TimerScreen> {
 
             // Level + blinds
             Text(
-              level.isBreak
-                  ? 'Break'
-                  : 'Level ${provider.state.currentLevelIndex + 1}, ${formatChips(level.smallBlind)}/${formatChips(level.bigBlind)}',
+              _levelTitle(provider, level),
               style: TextStyle(
                 color: isWarning ? Colors.red[300] : Colors.white70,
                 fontSize: 18 * scale,
@@ -315,8 +348,8 @@ class _NextLevelsPanel extends StatelessWidget {
       );
     }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return ListView(
+      padding: EdgeInsets.zero,
       children: [
         Padding(
           padding: EdgeInsets.all(12 * scale),
@@ -391,9 +424,15 @@ class _ControlsBar extends StatelessWidget {
           iconSize: 36 * scale,
           icon: Icon(
             isRunning ? Icons.pause : Icons.play_arrow,
-            color: Colors.white,
+            color: isRunning || provider.state.remainingSeconds > 0
+                ? Colors.white
+                : Colors.white24,
           ),
-          onPressed: isRunning ? provider.pause : provider.start,
+          onPressed: isRunning
+              ? provider.pause
+              : provider.state.remainingSeconds > 0
+                  ? provider.start
+                  : null,
         ),
         SizedBox(width: 8 * scale),
 

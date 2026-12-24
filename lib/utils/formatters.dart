@@ -1,12 +1,13 @@
+/// Shortens large amounts without rounding: 1125 is 1.125K, not 1.1K, since
+/// players bet exactly what is shown.
 String formatChips(int amount) {
-  if (amount >= 1000000) {
-    return '${(amount / 1000000).toStringAsFixed(amount % 1000000 == 0 ? 0 : 1)}M';
-  }
-  if (amount >= 1000) {
-    return '${(amount / 1000).toStringAsFixed(amount % 1000 == 0 ? 0 : 1)}K';
-  }
+  if (amount >= 1000000 && amount % 1000 == 0) return '${_shorten(amount, 1000000)}M';
+  if (amount >= 1000) return '${_shorten(amount, 1000)}K';
   return amount.toString();
 }
+
+String _shorten(int amount, int unit) =>
+    (amount / unit).toStringAsFixed(3).replaceFirst(RegExp(r'\.?0+$'), '');
 
 String formatDuration(int totalMinutes) {
   final h = totalMinutes ~/ 60;

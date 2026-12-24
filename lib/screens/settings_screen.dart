@@ -71,7 +71,10 @@ class SettingsScreen extends StatelessWidget {
                 title: const Text('Vibration'),
                 subtitle: const Text('Vibrate at level transitions'),
                 value: settings.vibrationEnabled,
-                onChanged: settings.setVibrationEnabled,
+                onChanged: (v) {
+                  settings.setVibrationEnabled(v);
+                  tournament.setVibrationEnabled(v);
+                },
               ),
 
               _SectionHeader('Appearance'),
@@ -113,7 +116,7 @@ class _SectionHeader extends StatelessWidget {
           fontSize: 12,
           fontWeight: FontWeight.w600,
           letterSpacing: 1.2,
-          color: Colors.white54,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
         ),
       ),
     );

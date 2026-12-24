@@ -55,6 +55,7 @@ class _PokerTimerAppState extends State<PokerTimerApp> {
       final settings = context.read<SettingsProvider>();
       final tournament = context.read<TournamentProvider>();
       tournament.setSoundEnabled(settings.soundEnabled);
+      tournament.setVibrationEnabled(settings.vibrationEnabled);
       tournament.init(settings.warningSeconds);
       setState(() => _initialized = true);
     });

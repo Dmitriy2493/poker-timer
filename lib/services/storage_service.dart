@@ -5,11 +5,20 @@ import '../models/structure.dart';
 
 class StorageService {
   static const _boxName = 'structures';
+  static const _lastStructureKey = 'lastStructureId';
+
   late Box<Map> _box;
+  late Box _appState;
 
   Future<void> init() async {
     _box = await Hive.openBox<Map>(_boxName);
+    _appState = await Hive.openBox('app_state');
   }
+
+  String? get lastStructureId => _appState.get(_lastStructureKey) as String?;
+
+  Future<void> saveLastStructureId(String id) =>
+      _appState.put(_lastStructureKey, id);
 
   Future<List<Structure>> loadStructures() async {
     final structures = <Structure>[];

@@ -7,7 +7,7 @@
         android:resizeable="true"
         android:anyDensity="true" />
     <application
-        android:label="poker_timer"
+        android:label="Poker Timer"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

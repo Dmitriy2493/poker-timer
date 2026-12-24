@@ -1,22 +1,24 @@
 import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter/foundation.dart';
 
 class AudioService {
   final AudioPlayer _player = AudioPlayer();
   bool soundEnabled = true;
 
-  Future<void> playLevelEnd() async {
-    if (!soundEnabled) return;
-    await _player.play(AssetSource('sounds/level_end.wav'));
-  }
+  Future<void> playLevelEnd() => _play('sounds/level_end.wav');
 
-  Future<void> playWarning() async {
-    if (!soundEnabled) return;
-    await _player.play(AssetSource('sounds/warning.wav'));
-  }
+  Future<void> playWarning() => _play('sounds/warning.wav');
 
-  Future<void> playCountdown() async {
+  Future<void> playCountdown() => _play('sounds/countdown.wav');
+
+  Future<void> _play(String asset) async {
     if (!soundEnabled) return;
-    await _player.play(AssetSource('sounds/countdown.wav'));
+    try {
+      await _player.play(AssetSource(asset));
+    } catch (e) {
+      // A failed beep must not disturb the running timer.
+      debugPrint('Could not play $asset: $e');
+    }
   }
 
   void dispose() {

@@ -72,6 +72,10 @@ class Structure extends HiveObject {
         BlindLevel(smallBlind: 3000, bigBlind: 6000, ante: 0, durationMinutes: 10),
         BlindLevel(smallBlind: 4000, bigBlind: 8000, ante: 0, durationMinutes: 10),
         BlindLevel(smallBlind: 5000, bigBlind: 10000, ante: 0, durationMinutes: 10),
+        BlindLevel(smallBlind: 6000, bigBlind: 12000, ante: 0, durationMinutes: 5),
+        BlindLevel(smallBlind: 8000, bigBlind: 16000, ante: 0, durationMinutes: 5),
+        BlindLevel(smallBlind: 10000, bigBlind: 20000, ante: 0, durationMinutes: 5),
+        BlindLevel(smallBlind: 15000, bigBlind: 30000, ante: 0, durationMinutes: 5),
       ],
     );
   }

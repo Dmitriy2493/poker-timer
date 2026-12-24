@@ -67,6 +67,34 @@ class BlindLevel extends HiveObject {
         label: json['label'] as String?,
       );
 
+  /// A suggested level to follow [levels]: blinds go up about 1.5 times,
+  /// rounded to amounts that can be paid with ordinary chips.
+  factory BlindLevel.following(List<BlindLevel> levels) {
+    final played = levels.where((l) => !l.isBreak);
+    if (played.isEmpty) {
+      return BlindLevel(smallBlind: 25, bigBlind: 50, durationMinutes: 20);
+    }
+    final last = played.last;
+    final smallBlind = _raise(last.smallBlind);
+    return BlindLevel(
+      smallBlind: smallBlind,
+      bigBlind: last.bigBlind == last.smallBlind * 2
+          ? smallBlind * 2
+          : _raise(last.bigBlind),
+      ante: _raise(last.ante),
+      durationMinutes: last.durationMinutes,
+    );
+  }
+
+  static int _raise(int amount) {
+    final target = amount * 1.5;
+    var step = 1;
+    for (final s in const [5, 25, 100, 500, 5000]) {
+      if (target >= s * 4) step = s;
+    }
+    return (target / step).round() * step;
+  }
+
   String get displayName {
     if (isBreak) return label ?? 'Break';
     return label ?? '$smallBlind / $bigBlind';
