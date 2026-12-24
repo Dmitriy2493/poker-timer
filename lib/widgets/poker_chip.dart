@@ -8,9 +8,8 @@ import '../theme/felt_theme.dart';
 class ChipPainter extends CustomPainter {
   final Color body;
   final Color inlay;
-  final Color spot;
 
-  const ChipPainter({required this.body, required this.inlay, this.spot = Felt.bone});
+  const ChipPainter({required this.body, required this.inlay});
 
   static const _spots = 8;
 
@@ -35,7 +34,7 @@ class ChipPainter extends CustomPainter {
     final ring = Rect.fromCircle(center: c, radius: r - depth / 2);
     const step = 2 * pi / _spots;
     final spots = Paint()
-      ..color = spot
+      ..color = Felt.bone
       ..style = PaintingStyle.stroke
       ..strokeWidth = depth;
     for (var i = 0; i < _spots; i++) {
@@ -55,7 +54,7 @@ class ChipPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(ChipPainter old) =>
-      body != old.body || inlay != old.inlay || spot != old.spot;
+      body != old.body || inlay != old.inlay;
 }
 
 /// The main button of the table, a poker chip.

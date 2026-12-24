@@ -119,6 +119,30 @@ void main() {
     expect((await storage.loadStructures()).map((s) => s.levels.length), [22, 21]);
   });
 
+  testWidgets('levels added in quick succession are all kept', (tester) async {
+    await launch(tester);
+    await tapAndStore(tester, find.text('Start New Tournament'));
+    await tester.runAsync(() async {
+      for (var i = 0; i < 3; i++) {
+        await tester.tap(find.byTooltip('Add Level'));
+        await tester.pump();
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    });
+    await tester.pumpAndSettle();
+    expect((await storage.loadStructures()).single.levels, hasLength(24));
+  });
+
+  testWidgets('the only level of a tournament cannot be deleted', (tester) async {
+    await tester.runAsync(() => storage.saveStructure(named('Tiny', '1', 2020)));
+    await launch(tester);
+    await tapAndStore(tester, find.text('Continue: Tiny'));
+    await tester.tap(find.text('1 / 2'));
+    await tester.pumpAndSettle();
+    expect(find.text('Edit Blinds'), findsOneWidget);
+    expect(find.text('Delete Level'), findsNothing);
+  });
+
   testWidgets('cancelling a custom tournament stores nothing', (tester) async {
     await launch(tester);
     await tester.tap(find.text('Custom Tournament'));

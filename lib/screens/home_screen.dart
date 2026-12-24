@@ -232,17 +232,20 @@ class HomeScreen extends StatelessWidget {
           );
           provider.updateStructure(newStructure);
         },
-        onDelete: () {
-          final newLevels = List.of(structure.levels);
-          newLevels.removeAt(index);
-          final newStructure = Structure(
-            id: structure.id,
-            name: structure.name,
-            levels: newLevels,
-            createdAt: structure.createdAt,
-          );
-          provider.updateStructure(newStructure);
-        },
+        // A tournament needs at least one level.
+        onDelete: structure.levels.length < 2
+            ? null
+            : () {
+                final newLevels = List.of(structure.levels);
+                newLevels.removeAt(index);
+                final newStructure = Structure(
+                  id: structure.id,
+                  name: structure.name,
+                  levels: newLevels,
+                  createdAt: structure.createdAt,
+                );
+                provider.updateStructure(newStructure);
+              },
       ),
     );
   }

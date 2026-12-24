@@ -22,7 +22,6 @@ abstract final class Felt {
   /// Laid over the cloth when time is running out. The pattern stays visible.
   static const warning = Color(0xC7821209);
   static const danger = Color(0xFFF08A73);
-
 }
 
 /// Bricolage Grotesque is a variable font: weight and width are set through

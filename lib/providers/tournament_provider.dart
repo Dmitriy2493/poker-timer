@@ -225,12 +225,13 @@ class TournamentProvider extends ChangeNotifier {
   }
 
   Future<void> updateStructure(Structure structure) async {
-    await _storageService.saveStructure(structure);
-    _structures = await _storageService.loadStructures();
+    // Before storing it: the next edit builds on what is shown.
     if (_activeStructure?.id == structure.id) {
       _activeStructure = structure;
       stop();
     }
+    await _storageService.saveStructure(structure);
+    _structures = await _storageService.loadStructures();
     notifyListeners();
   }
 
