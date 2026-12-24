@@ -17,6 +17,7 @@ dependencies:
   hive_flutter: ^1.1.0
   # Audio
   audioplayers: ^6.0.0
+  lottie: ^3.7.0
   # Keep screen awake
   wakelock_plus: ^1.2.8
   # File sharing / picking
@@ -37,6 +38,7 @@ flutter:
   assets:
     - assets/sounds/
     - assets/images/
+    - assets/clips/
     - assets/fonts/OFL.txt
   fonts:
     - family: Bricolage

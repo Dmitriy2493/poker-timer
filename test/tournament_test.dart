@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:poker_timer/models/blind_level.dart';
+import 'package:poker_timer/models/poker_clip.dart';
 import 'package:poker_timer/models/structure.dart';
 import 'package:poker_timer/models/tournament_state.dart';
 import 'package:poker_timer/providers/tournament_provider.dart';
@@ -57,6 +58,36 @@ void main() {
     expect(provider.state.currentLevelIndex, 1);
     expect(provider.formattedTime, '02:00');
     expect(audio.played, ['warning', 'countdown', 'countdown', 'countdown', 'levelEnd']);
+    provider.stop();
+  });
+
+  testWidgets('clips are due once, at their moments', (tester) async {
+    setUpProvider(tester, [level(25, 1), level(100, 4), level(300, 1), level(400, 1)]);
+    final due = <(PokerClip, int, String)>[];
+    provider.onClipDue =
+        (clip) => due.add((clip, provider.state.currentLevelIndex, provider.formattedTime));
+    provider.start();
+    await run(tester, 10);
+    provider.pause();
+    await run(tester, 60);
+    provider.start();
+    await run(tester, 7 * 60);
+    expect(due, [
+      (PokerClip.deuces, 0, '00:35'),
+      (PokerClip.smoke, 1, '03:00'),
+      (PokerClip.rebuy, 2, '00:35'),
+    ]);
+  });
+
+  testWidgets('a clip whose moment passed while suspended is left out', (tester) async {
+    setUpProvider(tester, [level(25, 5)]);
+    final due = <PokerClip>[];
+    provider.onClipDue = due.add;
+    provider.start();
+    await run(tester, 5);
+    suspended = suspended.add(const Duration(minutes: 1));
+    await run(tester, 60);
+    expect(due, isEmpty);
     provider.stop();
   });
 

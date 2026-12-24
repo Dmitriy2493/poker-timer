@@ -3,11 +3,13 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 import '../models/blind_level.dart';
+import '../models/poker_clip.dart';
 import '../models/tournament_state.dart';
 import '../providers/tournament_provider.dart';
 import '../providers/settings_provider.dart';
 import '../theme/felt_theme.dart';
 import '../utils/formatters.dart';
+import '../widgets/clip_stage.dart';
 import '../widgets/poker_chip.dart';
 import '../widgets/table_controls.dart';
 import '../widgets/table_surface.dart';
@@ -20,18 +22,29 @@ class TimerScreen extends StatefulWidget {
 }
 
 class _TimerScreenState extends State<TimerScreen> {
+  final _stage = GlobalKey<ClipStageState>();
+  late final TournamentProvider _tournament;
+  late final bool _animations;
+
   @override
   void initState() {
     super.initState();
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     final settings = context.read<SettingsProvider>();
     if (settings.keepAwake) WakelockPlus.enable();
+    _animations = settings.animationsEnabled;
+    _tournament = context.read<TournamentProvider>();
+    if (_animations) _tournament.onClipDue = _cue;
   }
+
+  void _cue(PokerClip clip) => _stage.currentState?.cue(clip);
 
   @override
   void dispose() {
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     WakelockPlus.disable();
+    // The screen of the next game may be there before this one has closed.
+    if (_tournament.onClipDue == _cue) _tournament.onClipDue = null;
     super.dispose();
   }
 
@@ -94,26 +107,32 @@ class _TimerScreenState extends State<TimerScreen> {
         if (!didPop) _goBack(context.read<TournamentProvider>());
       },
       child: Scaffold(
-        body: Consumer<TournamentProvider>(
-          builder: (context, provider, _) {
-            final level = provider.currentLevel;
-            return TableSurface(
-              warning: provider.isWarning,
-              child: level == null
-                  ? Center(child: Text('No structure selected', style: FeltType.text(32)))
-                  : GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onHorizontalDragEnd: (details) {
-                        if (details.primaryVelocity! < -200) {
-                          provider.nextLevel();
-                        } else if (details.primaryVelocity! > 200) {
-                          provider.previousLevel();
-                        }
-                      },
-                      child: SafeArea(child: _buildTable(provider, level)),
-                    ),
-            );
-          },
+        body: Stack(
+          fit: StackFit.expand,
+          children: [
+            Consumer<TournamentProvider>(
+              builder: (context, provider, _) {
+                final level = provider.currentLevel;
+                return TableSurface(
+                  warning: provider.isWarning,
+                  child: level == null
+                      ? Center(child: Text('No structure selected', style: FeltType.text(32)))
+                      : GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onHorizontalDragEnd: (details) {
+                            if (details.primaryVelocity! < -200) {
+                              provider.nextLevel();
+                            } else if (details.primaryVelocity! > 200) {
+                              provider.previousLevel();
+                            }
+                          },
+                          child: SafeArea(child: _buildTable(provider, level)),
+                        ),
+                );
+              },
+            ),
+            if (_animations) ClipStage(key: _stage),
+          ],
         ),
       ),
     );
@@ -191,9 +210,20 @@ class _TimerScreenState extends State<TimerScreen> {
                   ),
                 ),
                 const SizedBox(height: 22),
-                _Controls(
-                  provider: provider,
-                  onNewGame: () => _confirmNewGame(context, provider),
+                Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    _Controls(
+                      provider: provider,
+                      onNewGame: () => _confirmNewGame(context, provider),
+                    ),
+                    if (_animations)
+                      Positioned(
+                        left: 0,
+                        bottom: 0,
+                        child: _ClipChips(onPressed: (clip) => _stage.currentState?.play(clip)),
+                      ),
+                  ],
                 ),
               ],
             ),
@@ -303,6 +333,36 @@ class _NextLevels extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// A plain chip for each clip, to play it at any time. What they do is left
+/// for the players to find out: no signs, tooltips or hover effects.
+class _ClipChips extends StatelessWidget {
+  final ValueChanged<PokerClip> onPressed;
+
+  const _ClipChips({required this.onPressed});
+
+  static const _chips = {
+    PokerClip.deuces: ChipPainter(body: Color(0xFF23538F), inlay: Color(0xFF163862)),
+    PokerClip.smoke: ChipPainter(body: Color(0xFF2B2826), inlay: Color(0xFF171514)),
+    PokerClip.rebuy: ChipPainter(body: Color(0xFF6A3280), inlay: Color(0xFF471F57)),
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      spacing: 8,
+      children: [
+        for (final MapEntry(key: clip, value: painter) in _chips.entries)
+          GestureDetector(
+            key: ValueKey(clip),
+            behavior: HitTestBehavior.opaque,
+            onTap: () => onPressed(clip),
+            child: CustomPaint(painter: painter, size: const Size.square(64)),
+          ),
+      ],
     );
   }
 }

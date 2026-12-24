@@ -83,6 +83,12 @@ class SettingsScreen extends StatelessWidget {
         const SizedBox(height: 24),
         _Section('Alerts', [
           _SwitchRow(
+            icon: Icons.theater_comedy,
+            title: 'Animations',
+            value: settings.animationsEnabled,
+            onChanged: settings.setAnimationsEnabled,
+          ),
+          _SwitchRow(
             icon: Icons.volume_up,
             title: 'Sound',
             value: settings.soundEnabled,

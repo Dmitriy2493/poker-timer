@@ -1,10 +1,13 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show StandardMessageCodec;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
+import 'package:lottie/lottie.dart';
 import 'package:poker_timer/main.dart';
 import 'package:poker_timer/models/blind_level.dart';
+import 'package:poker_timer/models/poker_clip.dart';
 import 'package:poker_timer/models/structure.dart';
 import 'package:poker_timer/providers/settings_provider.dart';
 import 'package:poker_timer/providers/tournament_provider.dart';
@@ -19,7 +22,23 @@ void main() {
   late StorageService storage;
   late SettingsProvider settings;
 
+  // In real time, once: the lottie package shares a load between tests, and one
+  // begun in a test that is over would never complete.
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    for (final clip in PokerClip.values) {
+      await AssetLottie(clip.asset).load();
+    }
+  });
+
   setUp(() async {
+    TestWidgetsFlutterBinding.ensureInitialized()
+        .defaultBinaryMessenger
+        .setMockMessageHandler(
+      // Keeping the screen awake needs a device.
+      'dev.flutter.pigeon.wakelock_plus_platform_interface.WakelockPlusApi.toggle',
+      (_) async => const StandardMessageCodec().encodeMessage(<Object?>[null]),
+    );
     dir = await Directory.systemTemp.createTemp('poker_timer_test');
     Hive.init(dir.path);
     storage = StorageService();
@@ -174,6 +193,77 @@ void main() {
       expect(find.text('25 / 50'), findsOneWidget);
     });
   }
+
+  /// Lets a tapped clip load, which needs real time.
+  Future<void> load(WidgetTester tester) async {
+    for (var i = 0; i < 100 && find.byType(Lottie).evaluate().isEmpty; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pump();
+    }
+    expect(find.byType(Lottie), findsOneWidget);
+  }
+
+  testWidgets('chips play the clips over a running clock that stays usable', (tester) async {
+    await launch(tester);
+    await tapAndStore(tester, find.text('Start New Tournament'));
+    await tester.tap(find.text('Start'));
+    await tester.pumpAndSettle();
+
+    for (final MapEntry(key: chip, value: seconds) in {
+      PokerClip.deuces: 6.8,
+      PokerClip.smoke: 8.0,
+      PokerClip.rebuy: 4.2,
+    }.entries) {
+      await tester.tap(find.byKey(ValueKey(chip)));
+      await load(tester);
+      await tester.pump(Duration(milliseconds: (seconds * 1000).round() - 200));
+      expect(find.byType(Lottie), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpAndSettle();
+      expect(find.byType(Lottie), findsNothing);
+    }
+
+    // Another chip takes over; one clip at a time.
+    await tester.tap(find.byKey(const ValueKey(PokerClip.smoke)));
+    await load(tester);
+    await tester.pump(const Duration(seconds: 4));
+    await tester.tap(find.byKey(const ValueKey(PokerClip.rebuy)));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    await load(tester);
+    await tester.tap(find.byTooltip('Pause'));
+    await tester.pump();
+    expect(find.text('Paused'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 4300));
+    await tester.pump();
+    expect(find.byType(Lottie), findsNothing);
+  });
+
+  testWidgets('clips stay due when a new game starts while the last one closes', (tester) async {
+    await launch(tester);
+    await tapAndStore(tester, find.text('Start New Tournament'));
+    await tester.tap(find.text('Start'));
+    await tester.pumpAndSettle();
+    final tournament = tester.element(find.byTooltip('Pause')).read<TournamentProvider>();
+    tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tap(find.text('Start'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Pause'), findsOneWidget);
+    expect(tournament.onClipDue, isNotNull);
+    tournament.stop();
+  });
+
+  testWidgets('animations can be turned off', (tester) async {
+    await tester.runAsync(() => settings.setAnimationsEnabled(false));
+    await launch(tester);
+    await tapAndStore(tester, find.text('Start New Tournament'));
+    await tester.tap(find.text('Start'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Pause'), findsOneWidget);
+    expect(find.byKey(const ValueKey(PokerClip.smoke)), findsNothing);
+  });
 
   testWidgets('panels of any size show the same picture', (tester) async {
     addTearDown(tester.view.reset);

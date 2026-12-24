@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import '../models/blind_level.dart';
+import '../models/poker_clip.dart';
 import '../models/structure.dart';
 import '../models/tournament_state.dart';
 import '../services/audio_service.dart';
@@ -35,6 +36,9 @@ class TournamentProvider extends ChangeNotifier {
   int _warningSeconds = 60;
   bool _warningFired = false;
   bool _vibrationEnabled = true;
+
+  /// Told when the game reaches the moment of a clip.
+  void Function(PokerClip clip)? onClipDue;
 
   List<Structure> get structures => _structures;
   Structure? get activeStructure => _activeStructure;
@@ -182,7 +186,14 @@ class TournamentProvider extends ChangeNotifier {
     final remaining =
         (_levelEndsAt.difference(now).inMilliseconds / 1000).ceil();
     if (!levelChanged && remaining == _state.remainingSeconds) return;
+    final previous = _state.remainingSeconds;
     _state = _state.copyWith(remainingSeconds: remaining);
+
+    // After a gap, such as a suspended app, the moment has passed.
+    if (!levelChanged && previous - remaining <= 3) {
+      final clip = _clipDue(previous, remaining);
+      if (clip != null) onClipDue?.call(clip);
+    }
 
     // Levels no longer than the warning time get no separate warning.
     final warningDue = !_warningFired &&
@@ -199,6 +210,16 @@ class TournamentProvider extends ChangeNotifier {
     }
 
     notifyListeners();
+  }
+
+  /// The clip whose moment lies between two values of the remaining time.
+  PokerClip? _clipDue(int previous, int remaining) {
+    final level = currentLevel!;
+    for (final clip in PokerClip.values) {
+      final at = clip.dueAt(level, _state.currentLevelIndex);
+      if (at != null && previous > at && remaining <= at) return clip;
+    }
+    return null;
   }
 
   void _alertLevelEnd() {
