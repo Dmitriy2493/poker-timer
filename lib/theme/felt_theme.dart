@@ -18,7 +18,6 @@ abstract final class Felt {
 
   static const card = Color(0xFFD9CEB8);
   static const cardRed = Color(0xFFB2301F);
-  static const chipBlack = Color(0xFF1E2A20);
 
   /// Laid over the cloth when time is running out. The pattern stays visible.
   static const warning = Color(0xC7821209);

@@ -5,7 +5,7 @@ import '../models/structure.dart';
 import '../models/blind_level.dart';
 import '../theme/felt_theme.dart';
 import '../widgets/level_edit_sheet.dart';
-import '../widgets/pocket_hand.dart';
+import '../widgets/pair_of_twos.dart';
 import '../widgets/table_controls.dart';
 import '../widgets/table_surface.dart';
 import 'timer_screen.dart';
@@ -40,7 +40,9 @@ class HomeScreen extends StatelessWidget {
       );
 
   Widget _buildStartScreen(BuildContext context, TournamentProvider provider) {
+    // The untouched standard tournament is what the main button opens anyway.
     final last = provider.lastStructure;
+    final canContinue = last != null && !last.isStandard;
     return Scaffold(
       resizeToAvoidBottomInset: false,
       body: TableSurface(
@@ -51,7 +53,7 @@ class HomeScreen extends StatelessWidget {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const PocketHand(height: 360),
+                    const PairOfTwos(height: 400),
                     const SizedBox(width: 48),
                     SizedBox(
                       width: 500,
@@ -68,30 +70,23 @@ class HomeScreen extends StatelessWidget {
                             height: 100,
                             child: FilledButton(
                               style: _primaryStyle,
-                              onPressed: () => _showTournamentOptions(context, provider),
+                              onPressed: () => _startStandard(provider),
                               child: const Text('Start New Tournament'),
                             ),
                           ),
-                          if (last != null) ...[
+                          if (canContinue) ...[
                             const SizedBox(height: 16),
-                            SizedBox(
-                              height: 84,
-                              child: TextButton(
-                                onPressed: () => provider.selectStructure(last),
-                                style: TextButton.styleFrom(
-                                  foregroundColor: Felt.bone,
-                                  backgroundColor: Felt.well,
-                                  textStyle: FeltType.text(28, weight: 600),
-                                  shape: const StadiumBorder(),
-                                ),
-                                child: Text(
-                                  'Continue: ${last.name}',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
+                            _secondaryButton(
+                              'Continue: ${last.name}',
+                              filled: true,
+                              onPressed: () => provider.selectStructure(last),
                             ),
                           ],
+                          const SizedBox(height: 16),
+                          _secondaryButton(
+                            'Custom Tournament',
+                            onPressed: () => _createCustomStructure(context),
+                          ),
                         ],
                       ),
                     ),
@@ -120,37 +115,22 @@ class HomeScreen extends StatelessWidget {
     shape: const StadiumBorder(),
   );
 
-  void _showTournamentOptions(BuildContext context, TournamentProvider provider) {
-    showTableSheet(
-      context,
-      (ctx) => SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(40, 36, 40, 44),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text('Choose Tournament Type', style: FeltType.display(44)),
-            const SizedBox(height: 32),
-            _TypeTile(
-              icon: Icons.casino,
-              title: 'Standard Tournament',
-              subtitle: '21-level predefined structure',
-              onTap: () {
-                Navigator.pop(ctx);
-                _addDefaultStructure(context, provider);
-              },
-            ),
-            const SizedBox(height: 16),
-            _TypeTile(
-              icon: Icons.edit_note,
-              title: 'Custom Tournament',
-              subtitle: 'Create your own blind structure',
-              onTap: () {
-                Navigator.pop(ctx);
-                _createCustomStructure(context, provider);
-              },
-            ),
-          ],
+  Widget _secondaryButton(
+    String label, {
+    bool filled = false,
+    required VoidCallback onPressed,
+  }) {
+    return SizedBox(
+      height: 84,
+      child: TextButton(
+        onPressed: onPressed,
+        style: TextButton.styleFrom(
+          foregroundColor: Felt.bone,
+          backgroundColor: filled ? Felt.well : null,
+          textStyle: FeltType.text(28, weight: 600),
+          shape: const StadiumBorder(),
         ),
+        child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
       ),
     );
   }
@@ -199,10 +179,13 @@ class HomeScreen extends StatelessWidget {
                         height: 96,
                         child: FilledButton.icon(
                           style: _primaryStyle,
-                          onPressed: () => Navigator.push(
-                            context,
-                            MaterialPageRoute(builder: (_) => const TimerScreen()),
-                          ),
+                          onPressed: () {
+                            provider.start();
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(builder: (_) => const TimerScreen()),
+                            );
+                          },
                           icon: const Icon(Icons.play_arrow),
                           label: const Text('Start'),
                         ),
@@ -300,19 +283,26 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  void _addDefaultStructure(BuildContext context, TournamentProvider provider) {
-    final defaultStructure = Structure.defaultStructure();
+  /// Opens the standard tournament, reusing a stored one that is unchanged.
+  void _startStandard(TournamentProvider provider) {
+    for (final stored in provider.structures) {
+      if (stored.isStandard) {
+        provider.selectStructure(stored);
+        return;
+      }
+    }
+    final standard = Structure.defaultStructure();
     final structure = Structure(
       id: DateTime.now().millisecondsSinceEpoch.toString(),
-      name: defaultStructure.name,
-      levels: defaultStructure.levels,
-      createdAt: DateTime.now(),
+      name: standard.name,
+      levels: standard.levels,
+      createdAt: standard.createdAt,
     );
     provider.addStructure(structure);
     provider.selectStructure(structure);
   }
 
-  void _createCustomStructure(BuildContext context, TournamentProvider provider) {
+  void _createCustomStructure(BuildContext context) {
     final newStructure = Structure(
       id: DateTime.now().millisecondsSinceEpoch.toString(),
       name: 'Custom Tournament',
@@ -323,51 +313,6 @@ class HomeScreen extends StatelessWidget {
     Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => EditorScreen(structure: newStructure, isNew: true)),
-    );
-  }
-}
-
-class _TypeTile extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-
-  const _TypeTile({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Felt.well,
-      borderRadius: BorderRadius.circular(28),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
-          child: Row(
-            children: [
-              Icon(icon, size: 60, color: Felt.boneMuted),
-              const SizedBox(width: 28),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title, style: FeltType.display(40)),
-                    Text(subtitle, style: FeltType.text(26, color: Felt.boneMuted)),
-                  ],
-                ),
-              ),
-              const Icon(Icons.chevron_right, size: 44, color: Felt.boneFaint),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }

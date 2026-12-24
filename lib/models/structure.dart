@@ -49,6 +49,13 @@ class Structure extends HiveObject {
   int get totalDurationMinutes =>
       levels.fold(0, (sum, l) => sum + l.durationMinutes);
 
+  /// Whether this is the standard tournament with nothing changed in it.
+  bool get isStandard {
+    final standard = defaultStructure();
+    return name == standard.name &&
+        jsonEncode(levels) == jsonEncode(standard.levels);
+  }
+
   static Structure defaultStructure() {
     return Structure(
       id: 'default',

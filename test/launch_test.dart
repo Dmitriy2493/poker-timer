@@ -9,7 +9,7 @@ import 'package:poker_timer/models/structure.dart';
 import 'package:poker_timer/providers/settings_provider.dart';
 import 'package:poker_timer/providers/tournament_provider.dart';
 import 'package:poker_timer/services/storage_service.dart';
-import 'package:poker_timer/widgets/pocket_hand.dart';
+import 'package:poker_timer/widgets/pair_of_twos.dart';
 import 'package:provider/provider.dart';
 
 import 'support/fake_audio.dart';
@@ -52,20 +52,8 @@ void main() {
   testWidgets('first launch shows the start screen with the cards', (tester) async {
     await launch(tester);
     expect(find.text('Start New Tournament'), findsOneWidget);
-    expect(find.byType(PocketHand), findsOneWidget);
+    expect(find.byType(PairOfTwos), findsOneWidget);
     expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('a tap on the cards deals another hand', (tester) async {
-    await launch(tester);
-    expect(find.text('Ducks'), findsOneWidget);
-    await tester.tap(find.byType(PocketHand));
-    await tester.pumpAndSettle();
-    expect(find.text('Ducks'), findsNothing);
-    expect(
-      Hand.all.where((h) => find.text(h.nickname).evaluate().isNotEmpty),
-      hasLength(1),
-    );
   });
 
   /// Taps something that writes to Hive, which needs real time to finish.
@@ -92,15 +80,13 @@ void main() {
       await storage.saveLastStructureId('2');
     });
     await launch(tester);
-    expect(find.byType(PocketHand), findsOneWidget);
+    expect(find.byType(PairOfTwos), findsOneWidget);
     await tapAndStore(tester, find.text('Continue: Friday game'));
     expect(find.text('1 / 2'), findsOneWidget);
   });
 
   testWidgets('a custom tournament opens after saving', (tester) async {
     await launch(tester);
-    await tester.tap(find.text('Start New Tournament'));
-    await tester.pumpAndSettle();
     await tester.tap(find.text('Custom Tournament'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Add Level'));
@@ -112,10 +98,29 @@ void main() {
     expect(find.text('25 / 50'), findsOneWidget);
   });
 
+  testWidgets('the standard tournament is stored once until it is changed', (tester) async {
+    await launch(tester);
+    for (var i = 0; i < 2; i++) {
+      await tapAndStore(tester, find.text('Start New Tournament'));
+      expect(find.text('Standard Tournament'), findsOneWidget);
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+    }
+    expect(await storage.loadStructures(), hasLength(1));
+    expect(find.textContaining('Continue:'), findsNothing);
+
+    // A changed one is kept, and offered next to a fresh standard one.
+    await tapAndStore(tester, find.text('Start New Tournament'));
+    await tapAndStore(tester, find.byTooltip('Add Level'));
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('Continue: Standard Tournament'), findsOneWidget);
+    await tapAndStore(tester, find.text('Start New Tournament'));
+    expect((await storage.loadStructures()).map((s) => s.levels.length), [22, 21]);
+  });
+
   testWidgets('cancelling a custom tournament stores nothing', (tester) async {
     await launch(tester);
-    await tester.tap(find.text('Start New Tournament'));
-    await tester.pumpAndSettle();
     await tester.tap(find.text('Custom Tournament'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Cancel'));
@@ -129,16 +134,14 @@ void main() {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      await tester.runAsync(() => storage.saveStructure(Structure.defaultStructure()));
       await launch(tester);
-      await tapAndStore(tester, find.textContaining('Continue:'));
+      await tapAndStore(tester, find.text('Start New Tournament'));
       await tester.tap(find.text('Start'));
       await tester.pumpAndSettle();
       expect(find.text('20:00'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
-      await tester.tap(find.byIcon(Icons.play_arrow).last);
-      await tester.pump();
+      expect(find.byTooltip('Pause'), findsOneWidget); // already running
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.text('Leave Tournament'), findsOneWidget);
