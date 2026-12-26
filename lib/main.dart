@@ -16,6 +16,11 @@ import 'widgets/table_surface.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  // The pictures of the clips pass through this cache and exceed its usual
+  // 100 MB, which would throw out the small ones on the chips. They stay in
+  // memory with their clips anyway, so the room costs nothing.
+  PaintingBinding.instance.imageCache.maximumSizeBytes = 400 << 20;
+
   await SystemChrome.setPreferredOrientations([
     DeviceOrientation.landscapeLeft,
     DeviceOrientation.landscapeRight,

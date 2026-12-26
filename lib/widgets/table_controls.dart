@@ -62,8 +62,8 @@ class TableButton extends StatelessWidget {
 }
 
 /// Shows a sheet lying on the lower part of the table, in reach of the hands.
-Future<void> showTableSheet(BuildContext context, WidgetBuilder builder) {
-  return showModalBottomSheet<void>(
+Future<T?> showTableSheet<T>(BuildContext context, WidgetBuilder builder) {
+  return showModalBottomSheet<T>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Felt.panel,

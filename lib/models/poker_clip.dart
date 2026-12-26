@@ -1,12 +1,22 @@
 import 'blind_level.dart';
 
-/// The animations played over the table, and when they are due.
+/// The animations played over the table. Some are due at a moment of the game,
+/// the others are only played from their chips.
 enum PokerClip {
   deuces,
   smoke,
-  rebuy;
+  rebuy,
+  allIn,
+  brothers,
+  happyCat,
+  monkeyShoulder,
+  buyIn,
+  khorovod;
 
   String get asset => 'assets/clips/$name.json';
+
+  /// A round picture of the clip.
+  String get thumbnail => 'assets/thumbs/$name.webp';
 
   /// The remaining seconds of [level] at which this clip is due, if it
   /// belongs to that level at all.

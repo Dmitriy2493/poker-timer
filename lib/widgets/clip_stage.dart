@@ -40,7 +40,7 @@ class ClipStageState extends State<ClipStage> with TickerProviderStateMixin {
       duration: const Duration(milliseconds: 200),
       animationBehavior: AnimationBehavior.preserve,
     );
-    unawaited(_preload());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _preload());
   }
 
   @override
@@ -53,6 +53,13 @@ class ClipStageState extends State<ClipStage> with TickerProviderStateMixin {
   /// Has every clip parsed and its pictures decoded before it is needed. One
   /// after the other, to leave a slow device some air.
   Future<void> _preload() async {
+    if (!mounted) return;
+    // The small pictures first: the panel may be opened right away.
+    await Future.wait([
+      for (final clip in PokerClip.values)
+        precacheImage(AssetImage(clip.thumbnail), context, onError: (_, _) {}),
+    ]);
+    if (!mounted) return;
     for (final clip in PokerClip.values) {
       await _load(clip);
       if (!mounted) return;
@@ -128,6 +135,11 @@ class ClipStageState extends State<ClipStage> with TickerProviderStateMixin {
             final height = stage.height - _headroom;
             final scale = height / composition.bounds.height;
             final width = composition.bounds.width * scale;
+            var left = (stage.width - width) / 2;
+            // His walk to the cashier starts this far, in units of the clip,
+            // from its edge. On a very wide screen it moves left, or he would
+            // appear out of thin air.
+            if (clip == PokerClip.buyIn) left = min(left, -169 * scale);
             Widget picture = Lottie(
               key: ValueKey(clip),
               composition: composition,
@@ -141,7 +153,7 @@ class ClipStageState extends State<ClipStage> with TickerProviderStateMixin {
             return Stack(
               children: [
                 Positioned(
-                  left: (stage.width - width) / 2,
+                  left: left,
                   bottom: 0,
                   width: width,
                   height: height,

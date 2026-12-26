@@ -12,6 +12,7 @@ import 'package:poker_timer/models/structure.dart';
 import 'package:poker_timer/providers/settings_provider.dart';
 import 'package:poker_timer/providers/tournament_provider.dart';
 import 'package:poker_timer/services/storage_service.dart';
+import 'package:poker_timer/widgets/clip_panel.dart';
 import 'package:poker_timer/widgets/pair_of_twos.dart';
 import 'package:provider/provider.dart';
 
@@ -146,7 +147,7 @@ void main() {
         await tester.tap(find.byTooltip('Add Level'));
         await tester.pump();
       }
-      await Future<void>.delayed(const Duration(milliseconds: 100));
+      await Future<void>.delayed(const Duration(milliseconds: 500));
     });
     await tester.pumpAndSettle();
     expect((await storage.loadStructures()).single.levels, hasLength(24));
@@ -203,6 +204,36 @@ void main() {
     expect(find.byType(Lottie), findsOneWidget);
   }
 
+  Future<void> choose(WidgetTester tester, PokerClip clip) async {
+    await tester.tap(find.byType(ClipPanelChip));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(ValueKey(clip)));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(BottomSheet), findsNothing);
+  }
+
+  testWidgets('the panel of clips closes by itself, but not under a finger', (tester) async {
+    await launch(tester);
+    await tapAndStore(tester, find.text('Start New Tournament'));
+    await tester.tap(find.text('Start'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(ClipPanelChip));
+    await tester.pumpAndSettle();
+    for (final clip in PokerClip.values) {
+      expect(find.byKey(ValueKey(clip)).hitTestable(), findsOneWidget);
+    }
+    await tester.pump(const Duration(seconds: 6));
+    await tester.drag(find.byKey(const ValueKey(PokerClip.smoke)), const Offset(30, 0));
+    await tester.pump(const Duration(seconds: 6));
+    expect(find.byKey(const ValueKey(PokerClip.smoke)), findsOneWidget);
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey(PokerClip.smoke)), findsNothing);
+    expect(find.byTooltip('Pause').hitTestable(), findsOneWidget);
+  });
+
   testWidgets('chips play the clips over a running clock that stays usable', (tester) async {
     await launch(tester);
     await tapAndStore(tester, find.text('Start New Tournament'));
@@ -213,10 +244,16 @@ void main() {
       PokerClip.deuces: 6.8,
       PokerClip.smoke: 8.0,
       PokerClip.rebuy: 4.2,
+      PokerClip.allIn: 8.0,
+      PokerClip.brothers: 7.5,
+      PokerClip.happyCat: 5.3,
+      PokerClip.monkeyShoulder: 6.4,
+      PokerClip.buyIn: 7.8,
+      PokerClip.khorovod: 7.0,
     }.entries) {
-      await tester.tap(find.byKey(ValueKey(chip)));
+      await choose(tester, chip);
       await load(tester);
-      await tester.pump(Duration(milliseconds: (seconds * 1000).round() - 200));
+      await tester.pump(Duration(milliseconds: (seconds * 1000).round() - 700));
       expect(find.byType(Lottie), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pumpAndSettle();
@@ -224,10 +261,10 @@ void main() {
     }
 
     // Another chip takes over; one clip at a time.
-    await tester.tap(find.byKey(const ValueKey(PokerClip.smoke)));
+    await choose(tester, PokerClip.smoke);
     await load(tester);
     await tester.pump(const Duration(seconds: 4));
-    await tester.tap(find.byKey(const ValueKey(PokerClip.rebuy)));
+    await choose(tester, PokerClip.rebuy);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
     await load(tester);
@@ -262,7 +299,7 @@ void main() {
     await tester.tap(find.text('Start'));
     await tester.pumpAndSettle();
     expect(find.byTooltip('Pause'), findsOneWidget);
-    expect(find.byKey(const ValueKey(PokerClip.smoke)), findsNothing);
+    expect(find.byType(ClipPanelChip), findsNothing);
   });
 
   testWidgets('panels of any size show the same picture', (tester) async {

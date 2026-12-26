@@ -9,6 +9,7 @@ import '../providers/tournament_provider.dart';
 import '../providers/settings_provider.dart';
 import '../theme/felt_theme.dart';
 import '../utils/formatters.dart';
+import '../widgets/clip_panel.dart';
 import '../widgets/clip_stage.dart';
 import '../widgets/poker_chip.dart';
 import '../widgets/table_controls.dart';
@@ -38,6 +39,11 @@ class _TimerScreenState extends State<TimerScreen> {
   }
 
   void _cue(PokerClip clip) => _stage.currentState?.cue(clip);
+
+  Future<void> _chooseClip() async {
+    final clip = await showClipPanel(context);
+    if (clip != null) _stage.currentState?.play(clip);
+  }
 
   @override
   void dispose() {
@@ -220,8 +226,7 @@ class _TimerScreenState extends State<TimerScreen> {
                     if (_animations)
                       Positioned(
                         left: 0,
-                        bottom: 0,
-                        child: _ClipChips(onPressed: (clip) => _stage.currentState?.play(clip)),
+                        child: ClipPanelChip(size: 100, onTap: _chooseClip),
                       ),
                   ],
                 ),
@@ -333,36 +338,6 @@ class _NextLevels extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-/// A plain chip for each clip, to play it at any time. What they do is left
-/// for the players to find out: no signs, tooltips or hover effects.
-class _ClipChips extends StatelessWidget {
-  final ValueChanged<PokerClip> onPressed;
-
-  const _ClipChips({required this.onPressed});
-
-  static const _chips = {
-    PokerClip.deuces: ChipPainter(body: Color(0xFF23538F), inlay: Color(0xFF163862)),
-    PokerClip.smoke: ChipPainter(body: Color(0xFF2B2826), inlay: Color(0xFF171514)),
-    PokerClip.rebuy: ChipPainter(body: Color(0xFF6A3280), inlay: Color(0xFF471F57)),
-  };
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      spacing: 8,
-      children: [
-        for (final MapEntry(key: clip, value: painter) in _chips.entries)
-          GestureDetector(
-            key: ValueKey(clip),
-            behavior: HitTestBehavior.opaque,
-            onTap: () => onPressed(clip),
-            child: CustomPaint(painter: painter, size: const Size.square(64)),
-          ),
-      ],
     );
   }
 }

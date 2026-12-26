@@ -39,6 +39,7 @@ flutter:
     - assets/sounds/
     - assets/images/
     - assets/clips/
+    - assets/thumbs/
     - assets/fonts/OFL.txt
   fonts:
     - family: Bricolage
